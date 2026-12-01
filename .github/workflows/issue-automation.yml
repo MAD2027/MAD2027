@@ -15,7 +15,7 @@ jobs:
     if: github.event.action == 'assigned' && github.event.issue.state == 'open'
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         with:
           script: |
             const issue = context.payload.issue;
@@ -27,7 +27,7 @@ jobs:
     if: github.event.action == 'opened'
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         with:
           script: |
             // 이슈 양식의 "### ...팀" 항목 값: "camera (카메라)" → camera

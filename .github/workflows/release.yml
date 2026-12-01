@@ -20,7 +20,7 @@ jobs:
   release:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         id: release
         env:
           BUMP: ${{ inputs.bump }}
