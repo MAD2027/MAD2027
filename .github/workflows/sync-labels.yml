@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         with:
           script: |
             const labels = JSON.parse(require('fs').readFileSync('.github/labels.json', 'utf8'));

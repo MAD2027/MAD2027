@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         env:
           PERIOD: ${{ inputs.period || (github.event.schedule == '13 0 1 * *' && 'monthly' || 'weekly') }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

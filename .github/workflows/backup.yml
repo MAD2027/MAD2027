@@ -53,7 +53,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: GitHub 기록 내려받기
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const backup = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/backup.js`);
@@ -68,7 +68,7 @@ jobs:
           (cd out && sha256sum mad.bundle github-data.tar.gz > SHA256SUMS && cat SHA256SUMS)
 
       - name: 릴리스 첨부, 오래된 백업 정리, 노션 기록
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATABASE_ID: ${{ vars.NOTION_DATABASE_ID }}
@@ -101,7 +101,7 @@ jobs:
     if: always()
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         env:
           RESULT: ${{ needs.backup.result }}
         with:

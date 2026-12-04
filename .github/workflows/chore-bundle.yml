@@ -15,7 +15,7 @@ jobs:
   bundle:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         with:
           script: |
             const BUNDLE = '🧹 자잘한 수정 ';
