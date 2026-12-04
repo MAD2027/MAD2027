@@ -18,8 +18,11 @@ case "$lang" in
   *) echo "언어는 python 또는 cpp"; exit 1 ;;
 esac
 
+# ROS setup.bash 는 정의되지 않은 변수를 읽어서 set -u 상태에서는 멈춘다 -> source 하는 동안만 해제 (#86)
+set +u
 # shellcheck disable=SC1090
 source "/opt/ros/${ROS_DISTRO}/setup.bash"
+set -u
 mkdir -p "src/$team"
 (cd "src/$team" && ros2 pkg create "$name" --build-type "$build_type" --license Apache-2.0 \
   --dependencies "${deps[@]}")

@@ -23,6 +23,9 @@ topics+=(/tf /tf_static /system/status "${extra[@]}")
 echo "녹화: bags/$name"
 printf '  %s\n' "${topics[@]}"
 mkdir -p bags
+# ROS setup.bash 는 정의되지 않은 변수를 읽어서 set -u 상태에서는 멈춘다 -> source 하는 동안만 해제 (#86)
+set +u
 # shellcheck disable=SC1090
 source "/opt/ros/${ROS_DISTRO}/setup.bash"
+set -u
 exec ros2 bag record -o "bags/$name" "${topics[@]}"
