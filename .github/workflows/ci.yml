@@ -53,6 +53,7 @@ jobs:
       ros_paths: ${{ steps.scope.outputs.ros_paths }}
       firmware: ${{ steps.scope.outputs.firmware }}
       devcontainer: ${{ steps.scope.outputs.devcontainer }}
+      onboarding: ${{ steps.scope.outputs.onboarding }}
       image: ${{ steps.image.outputs.image }}
     steps:
       - uses: actions/checkout@v7
@@ -78,6 +79,10 @@ jobs:
           echo "$scope" | tee -a "$GITHUB_OUTPUT"
           if echo "$files" | grep -qE '^(\.devcontainer/|\.dockerignore|requirements(-dev)?\.txt)'; then
             echo "devcontainer=true" >> "$GITHUB_OUTPUT"
+          fi
+          # 초보자가 쓰는 스크립트·검사 설정이 바뀌면 온보딩 경로를 처음부터 실행해 본다 (수동/야간 전체 실행 포함)
+          if echo "$files" | grep -qE '^(scripts/|\.pre-commit-config\.yaml|\.devcontainer/|requirements(-dev)?\.txt|config/teams\.yml)'; then
+            echo "onboarding=true" >> "$GITHUB_OUTPUT"
           fi
           {
             echo "### 변경 범위"
@@ -191,11 +196,30 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -f .devcontainer/Dockerfile --build-arg ROS_DISTRO="$ROS_DISTRO" -t mad-dev .
 
+  onboarding:
+    name: 온보딩 스크립트 (start_task / check / new_package)
+    needs: changes
+    if: needs.changes.outputs.onboarding == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    container:
+      image: ${{ needs.changes.outputs.image }}
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: git 안전 폴더 등록
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: 초보자 경로 실행 (scripts/ci_onboarding_smoke.sh)
+        run: ./scripts/ci_onboarding_smoke.sh
+
   # 브랜치 보호 규칙에서 "필수 검사"로 지정할 단일 체크. (건너뛴 job 은 통과로 간주)
   ci-ok:
     name: CI 통과
     if: always()
-    needs: [lint, changes, ros, firmware, devcontainer]
+    needs: [lint, changes, ros, firmware, devcontainer, onboarding]
     runs-on: ubuntu-22.04
     steps:
       - env:
