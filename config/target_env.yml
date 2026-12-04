@@ -1,13 +1,15 @@
 # 본체 노트북(기준 환경) 정보 - python3 scripts/env_check.py --capture 로 생성
 # 본체의 ROS/패키지를 바꿨다면 다시 캡처해서 PR 로 올린다.
-captured_at: 2026-11-16 05:19 UTC
+captured_at: 2026-12-04 12:47 UTC
 hostname: mad1
 hardware:
   arch: x86_64
   cpu_model: AMD Ryzen 9 8940HX with Radeon Graphics
   cpu_cores: 32
   ram_gb: 30.4
-  gpu: 없음
+  gpu: NVIDIA GeForce RTX 5070 Laptop GPU, 595.84
+  nvidia_driver: '595.84'
+  gpu_access: true
 os:
   name: Ubuntu 22.04.5 LTS
   kernel: 6.8.0-138-generic
