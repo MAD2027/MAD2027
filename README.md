@@ -41,7 +41,7 @@ ROS2 Humble (Ubuntu 22.04) + Python/C++ + Arduino 기반 자율주행 프로젝�
 ./scripts/check.sh camera                       # 검사: 스타일·빌드·테스트 (중간에 확인할 때)
 ./scripts/finish_task.sh                        # 마무리: 검사 → 올리기 → PR 만들기 링크
 ```
-하루 이상 걸리면 `./scripts/sync_main.sh` 로 매일 main 을 받아옵니다.
+올리기는 VS Code 버튼으로 해도 됩니다 ([첫날 안내](docs/FIRST_DAY.md)). 하루 이상 걸리면 `./scripts/sync_main.sh` 로 매일 main 을 받아옵니다.
 
 ## 구조
 

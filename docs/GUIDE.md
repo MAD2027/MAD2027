@@ -74,15 +74,14 @@ colcon build --symlink-install --packages-select camera_lane
 source install/setup.bash && ros2 run camera_lane lane_node
 
 git add -p && git commit -m "camera: 차선 중심 오프셋 계산 (#12)"
-git push -u origin HEAD          # → 출력된 링크로 Draft PR 생성, 본문에 "Closes #12"
+./scripts/finish_task.sh         # 검사 → 올리기 → 출력된 링크로 Draft PR 생성 (Closes #12 가 채워져 있음)
 ```
 
 다음 날:
 ```bash
 ./scripts/sync_main.sh           # 다른 팀이 병합한 것을 받아와 충돌을 작게 유지
 # ... 마무리 ...
-./scripts/check.sh camera        # CI 와 같은 검사
-git push                         # PR → Ready for review
+./scripts/finish_task.sh         # CI 와 같은 검사 → 올리기. 끝났으면 PR 에서 Ready for review
 ```
 - 같은 카메라 팀 사람이 리뷰(의견)하고, 의견을 반영한 뒤 `CI 통과` 가 뜨면 **Squash and merge** 합니다 (승인은 필수가 아님). 이슈 #12 가 자동으로 닫히고 보드에서 Done 으로 이동합니다.
 - 성능이 중요한 변경이면 병합 전에 **Actions → 본체 노트북 실기 테스트** 를 내 브랜치로 실행해 봅니다.
