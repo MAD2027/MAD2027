@@ -74,7 +74,7 @@ fi
 
 # VS Code 와 달리 setup.sh 가 실행되지 않으므로, git 훅(커밋 스타일·메시지, push 규칙)이 없으면 먼저 설치한다
 # shellcheck disable=SC2016  # 컨테이너 안의 bash 가 펼칠 문자열
-hook='for h in pre-commit commit-msg pre-push; do [ -f .git/hooks/$h ] || { pre-commit install >/dev/null 2>&1; break; }; done; exec "$@"'
+hook='for h in pre-commit commit-msg pre-push; do grep -qs "MAD guard" .git/hooks/$h || { ./scripts/install_hooks.sh >/dev/null 2>&1 || true; break; }; done; exec "$@"'
 cmd=(bash -c "$hook" _ "${cmd[@]}")
 
 if docker ps --format '{{.Names}}' | grep -qx "$name"; then
