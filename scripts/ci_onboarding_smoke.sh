@@ -68,6 +68,20 @@ for h in pre-commit commit-msg pre-push; do
   grep -q "MAD guard" ".git/hooks/$h" || fail "git 훅 $h 에 컨테이너 밖 안내가 없습니다"
 done
 
+step "2-1. 커밋 메시지 자동 채움 (#95)"
+expect_subject() {  # expect_subject <쓴 메시지> <기록돼야 하는 제목>
+  git commit -q --allow-empty -m "$1" || fail "'$1' 커밋이 막혔습니다"
+  [ "$(git log -1 --format=%s)" = "$2" ] || fail "'$1' → '$(git log -1 --format=%s)' (기대: '$2')"
+}
+expect_subject "차선 계산 추가" "camera: 차선 계산 추가 (#1)"
+expect_subject "gps: 좌표 수정" "gps: 좌표 수정 (#1)"
+expect_subject "경로 정리 (#7)" "camera: 경로 정리 (#7)"
+expect_subject "lidar: 그대로 (#9)" "lidar: 그대로 (#9)"
+# 브랜치 이름에서 알 수 없으면(AI 기본 브랜치 등) 지금처럼 막는다
+git switch -q -c claude/ci-smoke
+if git commit -q --allow-empty -m "형식 없는 메시지" >/dev/null 2>&1; then fail "claude/ 브랜치에서 형식 없는 메시지가 통과했습니다"; fi
+git switch -q camera/1-ci-smoke
+
 # shellcheck disable=SC1091
 set +u
 source "/opt/ros/${ROS_DISTRO}/setup.bash"

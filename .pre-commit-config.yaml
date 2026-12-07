@@ -60,6 +60,7 @@ repos:
         language: python
         additional_dependencies: [pyyaml==6.0.2]
         stages: [commit-msg]
+        verbose: true   # 메시지를 채웠을 때 무엇으로 바꿨는지 보여 준다
       - id: branch-rules
         name: main 직접 push 금지 / 브랜치 이름 규칙
         entry: python3 scripts/git_hooks.py pre-push
