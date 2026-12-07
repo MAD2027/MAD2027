@@ -94,8 +94,13 @@ jobs:
               core.warning('NOTION_TOKEN / NOTION_DATABASE_ID 가 없어 노션 기록을 건너뜁니다. (docs/NOTION.md)');
               return;
             }
-            const url = await backup.toNotion({ plan, stats, release, token, databaseId });
-            core.notice(`노션 기록: ${url}`);
+            // 노션은 부가 기록이라 실패해도 "백업 실패" 로 알리지 않는다 (#102)
+            try {
+              const url = await backup.toNotion({ plan, stats, release, token, databaseId });
+              core.notice(`노션 기록: ${url}`);
+            } catch (e) {
+              core.warning(`노션 기록 실패 (백업 릴리스는 만들어졌습니다): ${e.message} (docs/NOTION.md)`);
+            }
 
   report:
     needs: backup

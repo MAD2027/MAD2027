@@ -9,7 +9,7 @@
 
 ```
  이슈 생성 ──▶ 브랜치 생성 ──▶ 개발/커밋 ──▶ Draft PR ──▶ Ready for review ──▶ CI 통과 ──▶ Squash 병합
- (보드: Todo)  (In Progress)                (보드에 보임)  (In Review, 리뷰 권장)              (Done, 이슈 자동 닫힘)
+ (담당자=나)                                              (리뷰 권장)                          (이슈 자동 닫힘)
 ```
 
 > **승인(Approve)은 필수가 아닙니다** (2026-11, 이슈 #51). `CI 통과` 만 되면 작성자가 병합할 수 있습니다. 리뷰는 권장입니다. 단, `src/interfaces/` 변경은 이슈에서 전원 동의를 먼저 받고, 다른 팀 폴더를 바꿨으면 그 팀의 확인을 받은 뒤 병합합니다 ([TEAM_GUIDE](TEAM_GUIDE.md#변경-절차)).
@@ -52,7 +52,7 @@ GitHub → **Issues → New issue** → 양식 선택
 | 🐞 버그 | 오동작 |
 | 🔌 인터페이스 변경 요청 | 팀 간 메시지(`src/interfaces/`) 추가/변경 |
 
-- **담당 팀**을 고르면 `team:xxx` 라벨이 자동으로 붙고 보드에 등록됩니다.
+- **담당 팀**을 고르면 `team:xxx` 라벨이 자동으로 붙습니다.
 - 작업을 시작할 때 오른쪽 **Assignees** 에 자기 자신을 지정하세요. 이렇게 해야 "누가 하는지"가 보입니다. (`status:in-progress` 라벨이 자동으로 붙습니다)
 - 3일 넘게 걸릴 작업은 여러 이슈로 나눕니다.
 - 다른 팀 작업을 기다리고 있으면 `status:blocked` 라벨을 붙이고, 무엇을 기다리는지 댓글로 남깁니다.
@@ -265,8 +265,8 @@ PR 을 올리면 자동으로 일어나는 일:
 
 | 알고 싶은 것 | 볼 곳 |
 |---|---|
-| 지금 누가 무엇을 하나 | Projects 보드 → `담당자별` 뷰 |
-| 팀별 진행 상황 | Projects 보드 → `팀별` 뷰, 또는 Issues 에서 `label:team:camera` |
+| 지금 누가 무엇을 하나 | **Issues** 검색창에 `is:open label:status:in-progress` (목록 오른쪽에 담당자 표시), 열린 작업은 **Pull requests** |
+| 팀별 진행 상황 | **Issues** 에서 `is:open label:team:camera` (내 것만: `assignee:@me`) |
 | 이번 주 / 이번 달 무엇이 끝났나 | 매주 월요일, 매월 1일 자동 생성되는 `📊 주간 리포트`, `📅 월간 리포트` 이슈와 노션 `작업 기록` 데이터베이스 |
 | 내 코드가 본체에서도 도나 | Actions → `본체 노트북 실기 테스트` 실행 ([TARGET_ENV.md](TARGET_ENV.md)) |
 | 특정 파일을 누가 언제 바꿨나 | GitHub 파일 화면 → **History** / **Blame**, 또는 `git log -p <파일>` |

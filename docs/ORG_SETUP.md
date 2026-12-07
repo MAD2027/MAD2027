@@ -99,27 +99,12 @@ git push -u origin HEAD            # → PR 생성 → 병합
 - ✅ Automatically delete head branches
 - ✅ **Allow auto-merge** (작성자가 PR 에서 Enable auto-merge 를 누르면 `CI 통과` 후 자동 병합, 이슈 #70)
 
-## 6. 진행 상황 보드 (GitHub Projects)
+## 6. 진행 상황 확인 (설정할 것 없음)
 
-1. Organization → **Projects → New project → Board** 템플릿, 이름: `개발 현황`
-2. 필드 추가 (우측 상단 `...` → Settings → Custom fields):
-   - `Status` (기본): `Todo`, `In Progress`, `In Review`, `Blocked`, `Done`
-   - `Team` (Single select): `카메라`, `GPS`, `라이다`, `제어`, `공용`
-   - `Iteration` (반복 주기 1주): 주간 계획용
-3. **Workflows** (프로젝트 `...` → Workflows) 에서 켜기:
-   - **Auto-add to project**: 필터 `is:issue,pr` + 이 저장소 → 새 이슈/PR 자동 등록
-   - **Item closed** → Status `Done`
-   - **Pull request merged** → Status `Done`
-   - **Pull request linked to issue** → Status `In Review`
-4. 뷰 만들기:
-   - `팀별`: Board, **Group by: Labels** (또는 Team 필드)
-   - `담당자별`: Table, **Group by: Assignees** → "누가 무엇을 하는지" 한눈에
-   - `로드맵`: Roadmap, Iteration 기준
-
-> 무료 플랜에서 Auto-add 워크플로가 부족하면 Actions 로 등록할 수 있습니다:
-> - **Settings → Secrets and variables → Actions → Variables**: `PROJECT_URL` = 프로젝트 URL
-> - **Secrets**: `PROJECT_TOKEN` = `project` 권한이 있는 Personal Access Token (classic)
-> 설정하면 `pr-automation.yml`, `issue-automation.yml` 이 이슈/PR 을 자동 등록합니다. 설정하지 않으면 이 단계는 건너뜁니다.
+GitHub Projects 보드는 쓰지 않습니다 (2026-12 결정, 이슈 #102). 이슈의 담당자와 라벨이 그 역할을 합니다.
+- 지금 하는 일: Issues 에서 `is:open label:status:in-progress`
+- 팀별: `is:open label:team:camera`
+- 지난주·지난달: `📊 주간 리포트`, `📅 월간 리포트` 이슈
 
 ## 7. Actions 설정과 공용 개발 이미지
 
@@ -152,9 +137,8 @@ git push -u origin HEAD            # → PR 생성 → 병합
 - [ ] main 에 직접 push 하면 거부된다
 - [ ] 테스트 PR 을 올렸을 때 팀 라벨이 붙고, 코드 오너 리뷰가 요청되고, `CI 통과` 체크가 돈다. 승인 없이 `CI 통과` 만으로 병합 버튼이 활성화된다
 - [ ] 테스트 PR 의 바뀐 줄에 리뷰 댓글을 달고 Resolve 하지 않으면 병합 버튼이 막힌다 (`All conversations must be resolved`). 막히지 않으면 5장의 Require conversation resolution before merging 이 꺼진 것 (2026-11 실제로 꺼져 있었음)
-- [ ] 새 이슈가 프로젝트 보드에 자동으로 나타난다
 - [ ] PR 화면에 **Enable auto-merge** 버튼이 보이고, Actions → `월 묶음 이슈` 를 수동 실행하면 이번 달 `🧹 자잘한 수정` 이슈가 하나만 열려 있다
 - [ ] `ghcr.io/mad2027/mad-dev:humble` 이미지가 있고 Public 이다
 - [ ] 본체 노트북에서 `--capture` 한 `config/target_env.yml` 이 main 에 있다
 - [ ] 본체 노트북 러너가 Settings → Actions → Runners 에 `Idle` 로 보인다
-- [ ] 진행 리포트를 수동 실행했을 때 노션 데이터베이스에 행이 생긴다
+- [ ] 진행 리포트를 수동 실행했을 때 실행 화면에 `노션 기록: https://...` 알림이 있고 노션 데이터베이스에 행이 생긴다 (초록색만으로는 알 수 없음)
