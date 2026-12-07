@@ -141,4 +141,4 @@ GitHub Projects 보드는 쓰지 않습니다 (2026-12 결정, 이슈 #102). 이
 - [ ] `ghcr.io/mad2027/mad-dev:humble` 이미지가 있고 Public 이다
 - [ ] 본체 노트북에서 `--capture` 한 `config/target_env.yml` 이 main 에 있다
 - [ ] 본체 노트북 러너가 Settings → Actions → Runners 에 `Idle` 로 보인다
-- [ ] 진행 리포트를 수동 실행했을 때 노션 데이터베이스에 행이 생긴다
+- [ ] 진행 리포트를 수동 실행했을 때 실행 화면에 `노션 기록: https://...` 알림이 있고 노션 데이터베이스에 행이 생긴다 (초록색만으로는 알 수 없음)
