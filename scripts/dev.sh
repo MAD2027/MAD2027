@@ -15,6 +15,9 @@
 # 컨테이너 안에서도 git commit / push 가 된다. 처음 들어오면 pre-commit 훅을 자동 설치한다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/guard.sh
+source scripts/guard.sh
+require_host
 
 image=$(sed -n 's/^[[:space:]]*"image": "\(.*\)",*$/\1/p' .devcontainer/devcontainer.json)
 name="${DEV_NAME:-mad-dev-${USER:-dev}}"

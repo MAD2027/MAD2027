@@ -7,7 +7,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-team=${1:?"팀 id"}; issue=${2:?"이슈 번호"}; desc=${3:?"짧은 설명(영문, 하이픈)"}
+if [ $# -lt 3 ]; then
+  echo "사용법: ./scripts/start_task.sh <팀id> <이슈번호> <짧은-설명(영문 소문자, 하이픈)>"
+  echo "예)     ./scripts/start_task.sh camera 12 lane-offset"
+  echo "        ./scripts/start_task.sh docs 83 fix-typo        (작은 변경: 그 달의 묶음 이슈 번호)"
+  echo "팀 id:  $(python3 scripts/teams.py list 2>/dev/null | tr '\n' ' ')shared docs chore hotfix"
+  exit 1
+fi
+team=$1; issue=$2; desc=$3
 prefixes=$(python3 scripts/teams.py list; printf '%s\n' shared docs chore hotfix)
 if ! grep -qx "$team" <<< "$prefixes"; then
   echo "알 수 없는 팀/접두사: $team"; echo "$prefixes"; exit 1

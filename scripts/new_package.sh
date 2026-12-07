@@ -4,8 +4,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-team=${1:?"팀 id 필요 (python3 scripts/teams.py list)"}
-name=${2:?"패키지 이름 필요 (예: ${1}_lane_detector)"}
+if [ $# -lt 2 ]; then
+  echo "사용법: ./scripts/new_package.sh <팀id> <패키지이름> [python|cpp]"
+  echo "예)     ./scripts/new_package.sh camera camera_lane python"
+  echo "팀 id:  $(python3 scripts/teams.py list 2>/dev/null | tr '\n' ' ')"
+  exit 1
+fi
+# shellcheck source=scripts/guard.sh
+source scripts/guard.sh
+require_container
+
+team=$1
+name=$2
 lang=${3:-python}
 
 if ! python3 scripts/teams.py list | grep -qx "$team"; then

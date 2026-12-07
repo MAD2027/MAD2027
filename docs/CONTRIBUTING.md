@@ -98,7 +98,7 @@ git commit -m "camera: 차선 중심 오프셋 계산 추가 (#12)"
   | 커밋할 때 | 메시지가 `<팀>: <내용> (#이슈번호)` 인지 (Merge·Revert 는 통과) | 메시지만 고쳐 같은 명령으로 다시 커밋 |
   | push 할 때 | main 에 직접 push 하는지, 브랜치 이름이 `<팀>/<이슈번호>-<설명>` 인지 | `git branch -m <새 이름>` 후 다시 push |
 
-  훅은 `./scripts/dev.sh`, `./scripts/check.sh` 가 자동으로 설치합니다 (예전에 만든 컨테이너면 `pre-commit install` 한 번).
+  훅은 `./scripts/dev.sh`, `./scripts/check.sh` 가 자동으로 설치합니다 (예전에 만든 컨테이너면 `./scripts/install_hooks.sh` 한 번).
 - **하루에 한 번 이상** main 의 최신 변경을 받아옵니다. 충돌을 작을 때 해결하기 위해서입니다.
   ```bash
   ./scripts/sync_main.sh

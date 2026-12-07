@@ -9,6 +9,9 @@
 #    docs/·chore/ 브랜치(작은 변경, 묶음 이슈)는 짧은 템플릿과 "Refs #이슈" 를 쓴다 (이슈 #70)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/guard.sh
+source scripts/guard.sh
+require_container
 
 branch=$(git branch --show-current)
 if [ -z "$branch" ] || [ "$branch" = main ]; then

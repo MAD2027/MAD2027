@@ -32,14 +32,16 @@ ROS2 Humble (Ubuntu 22.04) + Python/C++ + Arduino 기반 자율주행 프로젝�
 
 ### 하루 작업 흐름 요약
 
+명령은 **시작 · 검사 · 마무리** 세 개입니다. 모두 공용 컨테이너 안에서 실행합니다 (밖에서 실행하면 한글로 알려 줍니다).
+
 ```bash
-# 1. GitHub 에서 이슈 만들기 (예: #12), Assignee 에 본인 지정
-./scripts/start_task.sh camera 12 lane-offset   # 2. 브랜치 생성
-# 3. 개발 & 커밋:  git commit -m "camera: 차선 오프셋 계산 (#12)"
-./scripts/sync_main.sh                          # 4. 매일 main 받아오기
-./scripts/check.sh camera                       # 5. 로컬 검사
-git push -u origin HEAD                         # 6. PR 생성 (본문에 Closes #12)
+# 먼저 GitHub 에서 이슈 만들기 (예: #12), Assignee 에 본인 지정
+./scripts/start_task.sh camera 12 lane-offset   # 시작: 최신 main 에서 브랜치 생성
+# 개발 & 커밋 (VS Code 버튼 또는 git commit -m "camera: 차선 오프셋 계산 (#12)")
+./scripts/check.sh camera                       # 검사: 스타일·빌드·테스트 (중간에 확인할 때)
+./scripts/finish_task.sh                        # 마무리: 검사 → 올리기 → PR 만들기 링크
 ```
+하루 이상 걸리면 `./scripts/sync_main.sh` 로 매일 main 을 받아옵니다.
 
 ## 구조
 

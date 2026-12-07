@@ -100,7 +100,7 @@ git switch main && git pull --ff-only
 
 | 증상 | 해결 |
 |---|---|
-| `ros2: command not found`, `No module named pre_commit` | 컨테이너가 아닌 곳입니다 → VS Code 의 터미널에서 실행 (`ubuntu@...:/ws$`) |
+| `ros2: command not found`, `❌ ... 컨테이너 밖` 안내 | 컨테이너가 아닌 곳입니다 → VS Code 의 터미널에서 실행 (`ubuntu@...:/ws$`). 커밋에서 나왔으면 2번의 **Reopen in Container** 부터 |
 | 커밋을 눌렀는데 오류 창 | **명령 출력 표시(Show Command Output)** 를 눌러 읽습니다. 파일이 자동으로 고쳐졌으면 **+** 를 다시 누르고 커밋. `커밋 메시지 형식` 이면 4-4 의 모양대로 |
 | 게시/올리기에서 `Permission denied (publickey)` | 3-1 부터 다시 |
 | 게시/올리기에서 `Permission to MAD2027/MAD2027.git denied to <아이디>` | 아직 팀에 들어가지 않은 것입니다 → 관리자에게 팀 추가를 요청 (설치 문제가 아님) |
