@@ -11,7 +11,7 @@ ROS2 Humble (Ubuntu 22.04) + Python/C++ + Arduino 기반 자율주행 프로젝�
 | 윈도우·사양이 다른 노트북 | WSL2 안에서 같은 컨테이너, 본체 노트북 사양 기록·비교(`env_check.py`)·자원 제한, rosbag 재생, 본체 실기 테스트 러너 |
 | 팀/팀원 결과물을 합칠 때 병목 | 작은 PR 을 자주 병합 (main 보호), 팀 간 메시지를 `src/interfaces` 에 계약으로 관리, PR 마다 변경 범위만 빠르게 검사하는 CI, 야간 전체 통합 빌드, 뒤처진 PR 조기 경보 |
 | 여러 AI 도구(Claude Code, Codex, Grok) 혼용 | 공용 지침 `AGENTS.md`(+팀별), AI 도구를 컨테이너 안에서 실행, `ai:*` 라벨과 리포트 집계, 비밀값 커밋 차단 |
-| 누가 언제 무엇을 하는지 모름 | 이슈 → 브랜치 → PR 연결 규칙, 팀 라벨 자동 부여, Projects 보드, 주간·월간 리포트 자동 생성 (GitHub 이슈 + 노션) |
+| 누가 언제 무엇을 하는지 모름 | 이슈 → 브랜치 → PR 연결 규칙, 팀 라벨 자동 부여, 주간·월간 리포트 자동 생성 (GitHub 이슈 + 노션) |
 
 ## 시작하기
 
@@ -21,7 +21,7 @@ ROS2 Humble (Ubuntu 22.04) + Python/C++ + Arduino 기반 자율주행 프로젝�
 |---|---|
 | **코딩·git·ROS2 가 처음** | [docs/BEGINNER.md](docs/BEGINNER.md) - 용어, 터미널 구분, 첫 노드 실행 실습 |
 | **새 노트북 / 새 팀원** | [docs/DEV_ENV.md](docs/DEV_ENV.md) - 윈도우·우분투·본체 노트북별 설치 |
-| **관리자** (처음 한 번) | [docs/ORG_SETUP.md](docs/ORG_SETUP.md) - Organization, 팀, 브랜치 보호, 프로젝트 보드 설정 |
+| **관리자** (처음 한 번) | [docs/ORG_SETUP.md](docs/ORG_SETUP.md) - Organization, 팀, 브랜치 보호, Actions 설정 |
 | **모든 팀원** | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) - 이슈 → 브랜치 → PR 흐름 |
 | **본체 노트북 담당** | [docs/TARGET_ENV.md](docs/TARGET_ENV.md) - 기준 환경, 실기 테스트 |
 | **노션 기록** | [docs/NOTION.md](docs/NOTION.md) |

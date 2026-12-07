@@ -1,4 +1,4 @@
-# PR 자동화: 팀 라벨 부여, 규칙 안내, 공용 영역 변경 시 전체 팀 알림, 프로젝트 보드 등록.
+# PR 자동화: 팀 라벨 부여, 규칙 안내, 공용 영역 변경 시 전체 팀 알림.
 # pull_request 를 쓴다. pull_request_target 은 GitHub 이 공개 저장소에서 기본 차단해 워크플로가 시작하지 못한다 (#100).
 # 포크에서 온 PR 은 토큰이 읽기 전용이라 건너뛴다. 병합 충돌이 있는 PR 에서는 충돌을 풀기 전까지 실행되지 않는다.
 name: PR 자동화
@@ -72,7 +72,7 @@ jobs:
               if (issue && issue.title.startsWith(BUNDLE)) bundleRef = true;
             }
             if (!linked.length && !bundleRef) {
-              problems.push('PR 본문에 `Closes #이슈번호` 가 없습니다. 이슈와 연결해야 보드에서 진행 상황이 추적됩니다. (작은 변경은 그 달의 묶음 이슈 `🧹 자잘한 수정` 을 `Refs #번호` 로)');
+              problems.push('PR 본문에 `Closes #이슈번호` 가 없습니다. 이슈와 연결해야 진행 중 표시와 리포트에 반영됩니다. (작은 변경은 그 달의 묶음 이슈 `🧹 자잘한 수정` 을 `Refs #번호` 로)');
             }
             // 연결된 이슈 → status:in-progress (리포트 "진행 중" 집계). 없는 번호/PR 번호/닫힌 이슈는 무시
             for (const n of linked) {
@@ -137,16 +137,3 @@ jobs:
                       `${cfg.teams.filter(t => t.handle).map(t => t.handle).join(' ')}\n각 팀은 자기 코드에 영향이 있는지 확인 후 리뷰에 의견을 남겨 주세요.`,
               });
             }
-
-  project:
-    name: 프로젝트 보드 등록
-    # 포크·Dependabot 실행에는 Actions 비밀값(PROJECT_TOKEN)이 없다
-    if: >-
-      vars.PROJECT_URL != '' && github.actor != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05  # v2.0.1
-        with:
-          project-url: ${{ vars.PROJECT_URL }}
-          github-token: ${{ secrets.PROJECT_TOKEN }}

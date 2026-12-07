@@ -9,7 +9,7 @@
  │ 윈도우(WSL2) / 우분투 / 본체 노트북                 │  push  │ PR ─▶ CI(변경 팀만 빌드·테스트)        │
  │   └─ 공용 개발 컨테이너 (Ubuntu22.04+Humble, 고정)  │ ─────▶ │    ─▶ 같은 팀 리뷰(권장)               │
  │       colcon build / test / ros2 launch            │        │    ─▶ main 병합 (Squash)               │
- └────────────────────────────────────────────────────┘        │ 이슈 + Projects 보드 = 누가 무엇을    │
+ └────────────────────────────────────────────────────┘        │ 이슈 담당자·라벨 = 누가 무엇을        │
                                                                 │ 야간 전체 빌드 / 오래된 PR 경보        │
  ┌──────── 본체 노트북 (차량) ────────┐   실기 테스트 버튼     │ 공용 이미지(GHCR) 자동 빌드            │
  │ self-hosted runner + 센서/아두이노  │ ◀──────────────────── │ 릴리스 태그(v0.x.y) = 기준 버전        │
@@ -24,7 +24,7 @@
 | 같은 저장소를 받아도 버전이 다름 | 모든 PC 가 **같은 공용 이미지**에서 개발 + 릴리스 태그로 기준 버전 고정 |
 | 윈도우/저사양 PC 때문에 OS·환경이 다름 | WSL2 안에서 같은 컨테이너, 본체 사양 기록·비교·제한, 본체 실기 테스트 |
 | 합칠 때 병목 | 작은 PR 을 자주 병합, 인터페이스 계약, 변경 범위 CI, 야간 통합 빌드, 뒤처진 PR 경보 |
-| 누가 무엇을 하는지 모름 | 이슈 → 브랜치 → PR 자동 연결, 보드, 주간·월간 리포트 (GitHub + 노션) |
+| 누가 무엇을 하는지 모름 | 이슈 → 브랜치 → PR 자동 연결, 담당자·팀 라벨, 주간·월간 리포트 (GitHub + 노션) |
 
 ---
 
@@ -35,12 +35,11 @@
 | 1 | Organization 생성, 저장소 이전, 팀원 초대, 팀 6개 생성 | [ORG_SETUP.md 1~3](ORG_SETUP.md) |
 | 2 | `config/teams.yml` 에 org 이름 → `teams.py sync` → PR 병합 → 라벨 동기화 실행 | [ORG_SETUP.md 4](ORG_SETUP.md) |
 | 3 | main 보호 규칙(Ruleset), Squash 병합 설정 | [ORG_SETUP.md 5](ORG_SETUP.md) |
-| 4 | Projects 보드 생성과 자동화 | [ORG_SETUP.md 6](ORG_SETUP.md) |
-| 5 | 공용 개발 이미지 빌드 → Public 으로 공개 | [ORG_SETUP.md 7](ORG_SETUP.md) |
-| 6 | 본체 노트북: Docker 설치, `--capture` 로 기준 환경 기록, 러너 등록 | [TARGET_ENV.md](TARGET_ENV.md) |
-| 7 | 노션 통합 토큰과 데이터베이스 ID 등록 | [NOTION.md](NOTION.md) |
-| 8 | 팀원별 `ROS_DOMAIN_ID` 배정표 공유 | [TEAM_GUIDE.md](TEAM_GUIDE.md#ros_domain_id-배정) |
-| 9 | Secret scanning / Push protection 켜기, 각 팀이 `src/<팀>/AGENTS.md` 팀 규칙 작성 | [ORG_SETUP.md 7](ORG_SETUP.md), [AI_TOOLS.md](AI_TOOLS.md) |
+| 4 | 공용 개발 이미지 빌드 → Public 으로 공개 | [ORG_SETUP.md 7](ORG_SETUP.md) |
+| 5 | 본체 노트북: Docker 설치, `--capture` 로 기준 환경 기록, 러너 등록 | [TARGET_ENV.md](TARGET_ENV.md) |
+| 6 | 노션 통합 토큰과 데이터베이스 ID 등록 | [NOTION.md](NOTION.md) |
+| 7 | 팀원별 `ROS_DOMAIN_ID` 배정표 공유 | [TEAM_GUIDE.md](TEAM_GUIDE.md#ros_domain_id-배정) |
+| 8 | Secret scanning / Push protection 켜기, 각 팀이 `src/<팀>/AGENTS.md` 팀 규칙 작성 | [ORG_SETUP.md 7](ORG_SETUP.md), [AI_TOOLS.md](AI_TOOLS.md) |
 
 ## 2. 새 팀원 / 새 노트북에 적용하기 (약 30~60분)
 
@@ -64,7 +63,7 @@
 
 ```bash
 # (GitHub) Issues → New issue → ✨ 기능 개발 → 담당 팀: camera → #12 생성, Assignee = 나
-#          → 보드에 자동 등록, team:camera 라벨 자동 부여
+#          → team:camera 라벨 자동 부여
 
 ./scripts/start_task.sh camera 12 lane-offset        # 최신 main 에서 camera/12-lane-offset 브랜치
 ./scripts/new_package.sh camera camera_lane python   # (처음이면) 패키지 생성
@@ -83,7 +82,7 @@ git add -p && git commit -m "camera: 차선 중심 오프셋 계산 (#12)"
 # ... 마무리 ...
 ./scripts/finish_task.sh         # CI 와 같은 검사 → 올리기. 끝났으면 PR 에서 Ready for review
 ```
-- 같은 카메라 팀 사람이 리뷰(의견)하고, 의견을 반영한 뒤 `CI 통과` 가 뜨면 **Squash and merge** 합니다 (승인은 필수가 아님). 이슈 #12 가 자동으로 닫히고 보드에서 Done 으로 이동합니다.
+- 같은 카메라 팀 사람이 리뷰(의견)하고, 의견을 반영한 뒤 `CI 통과` 가 뜨면 **Squash and merge** 합니다 (승인은 필수가 아님). 이슈 #12 가 자동으로 닫힙니다.
 - 성능이 중요한 변경이면 병합 전에 **Actions → 본체 노트북 실기 테스트** 를 내 브랜치로 실행해 봅니다.
 
 ## 4. 팀 간 협업 예시: 카메라 → 제어로 새 메시지 전달
@@ -110,8 +109,8 @@ git add -p && git commit -m "camera: 차선 중심 오프셋 계산 (#12)"
 
 | 무엇 | 어디서 |
 |---|---|
-| 지금 누가 무엇을 하는지 | GitHub Projects 보드 → `담당자별` 뷰 |
-| 팀별 상황 | 보드 → `팀별` 뷰, 또는 Issues 에서 `label:team:camera` |
+| 지금 누가 무엇을 하는지 | Issues 에서 `is:open label:status:in-progress` (담당자 표시) |
+| 팀별 상황 | Issues 에서 `is:open label:team:camera` |
 | 지난주 결과 (월요일 회의) | `📊 주간 리포트` 이슈 / 노션 `작업 기록` |
 | 지난달 결과 (월간 회고) | `📅 월간 리포트` 이슈 / 노션 `작업 기록` (유형: 월간) |
 | 막힌 작업 | `status:blocked` 라벨, 리포트의 ⛔ 항목. 회의에서 가장 먼저 다룹니다 |
@@ -142,8 +141,8 @@ git add -p && git commit -m "camera: 차선 중심 오프셋 계산 (#12)"
 | 워크플로 | 언제 | 하는 일 |
 |---|---|---|
 | CI | PR, main push | 스타일 검사, 변경된 팀 패키지만 빌드·테스트, 아두이노 컴파일 → `CI 통과` |
-| PR 자동화 | PR 열림/수정 | 팀 라벨, AI 도구 라벨, 규칙 안내 댓글, 공용 영역 변경 시 전 팀 멘션, 보드 등록 (포크에서 온 PR 은 제외) |
-| 이슈 자동화 | 이슈 생성 | 양식의 팀 선택으로 라벨, 보드 등록 |
+| PR 자동화 | PR 열림/수정 | 팀 라벨, AI 도구 라벨, 규칙 안내 댓글, 공용 영역 변경 시 전 팀 멘션 (포크에서 온 PR 은 제외) |
+| 이슈 자동화 | 이슈 생성·담당자 지정 | 양식의 팀 선택으로 라벨, 진행 중 표시 |
 | PR 상태 점검 | 평일 08:43 | 3일 넘은 PR, main 보다 20커밋 뒤처진 PR 경보 |
 | Nightly 통합 빌드 | 매일 03:17 | main 전체 빌드, 실패 시 이슈 생성/복구 시 닫기 |
 | 공용 개발 이미지 | 의존성 변경 병합 시 | 이미지 빌드 → GHCR |

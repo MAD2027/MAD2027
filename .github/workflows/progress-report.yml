@@ -57,5 +57,10 @@ jobs:
               core.warning('NOTION_TOKEN / NOTION_DATABASE_ID 가 없어 노션 기록을 건너뜁니다. (docs/NOTION.md)');
               return;
             }
-            const url = await report.toNotion({ data, token, databaseId, reportUrl: issue.html_url });
-            core.notice(`노션 기록: ${url}`);
+            // 노션은 부가 기록이라 실패해도 job 은 성공으로 둔다 (#102)
+            try {
+              const url = await report.toNotion({ data, token, databaseId, reportUrl: issue.html_url });
+              core.notice(`노션 기록: ${url}`);
+            } catch (e) {
+              core.warning(`노션 기록 실패 (GitHub 리포트는 만들어졌습니다): ${e.message} (docs/NOTION.md)`);
+            }
