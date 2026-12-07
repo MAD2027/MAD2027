@@ -33,10 +33,10 @@
 | 2 | 작업 브랜치 만들기 | `./scripts/start_task.sh <팀> <이슈번호> <설명>` | [2장](#2-브랜치-만들기) |
 | 3 | 코드 수정 → 커밋 (여러 번 해도 됨) | `git add -p` → `git commit -m "<팀>: ... (#이슈)"` | [3장](#3-개발하고-커밋하기) |
 | 4 | 매일 최신 main 받기 | `./scripts/sync_main.sh` | [3장](#3-개발하고-커밋하기) |
-| 5 | 올리기 전 검사 | `./scripts/check.sh <팀>` | [4장](#4-pr-올리기) |
-| 6 | GitHub 에 올리기 | `git push -u origin HEAD` (다음부터 `git push`) | [4장](#4-pr-올리기) |
+| 5 | 중간에 검사해 보기 (선택) | `./scripts/check.sh <팀>` | [4장](#4-pr-올리기) |
+| 6 | 마무리: 검사 → GitHub 에 올리기 | `./scripts/finish_task.sh` (VS Code 버튼으로 올려도 됩니다) | [4장](#4-pr-올리기) |
 | 7 | 병합 요청서(PR) 만들기 → 완성되면 **Ready for review** | 터미널에 나온 링크 → **Create draft pull request** | [4-1](#4-1-웹에서-pr-만들기-화면-따라하기) |
-| 8 | CI 실패·수정 요청 반영 | 같은 브랜치에서 고쳐 `git push` (같은 PR 에 자동 반영) | [5장](#5-리뷰와-ci-결과에-대응하기-pr-을-올린-사람) |
+| 8 | CI 실패·수정 요청 반영 | 같은 브랜치에서 고쳐 `./scripts/finish_task.sh` (같은 PR 에 자동 반영) | [5장](#5-리뷰와-ci-결과에-대응하기-pr-을-올린-사람) |
 | 9 | `CI 통과` → **Squash and merge** (리뷰 의견이 있으면 반영 후). 미리 **Enable auto-merge** 를 눌러 두면 자동 | PR 화면 | [7장](#7-병합) |
 | 10 | 내 PC 정리 후 다음 이슈로 | `git switch main && git pull --ff-only` | [7장](#7-병합) |
 
@@ -98,7 +98,7 @@ git commit -m "camera: 차선 중심 오프셋 계산 추가 (#12)"
   | 커밋할 때 | 메시지가 `<팀>: <내용> (#이슈번호)` 인지 (Merge·Revert 는 통과) | 메시지만 고쳐 같은 명령으로 다시 커밋 |
   | push 할 때 | main 에 직접 push 하는지, 브랜치 이름이 `<팀>/<이슈번호>-<설명>` 인지 | `git branch -m <새 이름>` 후 다시 push |
 
-  훅은 `./scripts/dev.sh`, `./scripts/check.sh` 가 자동으로 설치합니다 (예전에 만든 컨테이너면 `pre-commit install` 한 번).
+  훅은 `./scripts/dev.sh`, `./scripts/check.sh` 가 자동으로 설치합니다 (예전에 만든 컨테이너면 `./scripts/install_hooks.sh` 한 번).
 - **하루에 한 번 이상** main 의 최신 변경을 받아옵니다. 충돌을 작을 때 해결하기 위해서입니다.
   ```bash
   ./scripts/sync_main.sh

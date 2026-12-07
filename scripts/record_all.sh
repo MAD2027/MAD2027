@@ -8,6 +8,9 @@
 #           + 환경 변수 EXTRA_TOPICS (공백 구분, 예: "/camera/image_raw /scan")
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/guard.sh
+source scripts/guard.sh
+require_container
 
 name=${1:-drive}_$(date +%Y%m%d_%H%M%S)
 mapfile -t topics < <(python3 - <<'PY'

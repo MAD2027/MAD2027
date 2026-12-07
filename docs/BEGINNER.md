@@ -50,8 +50,7 @@ git branch --show-current  # 지금 브랜치 이름
 git status                                      # 무엇이 바뀌었는지 확인
 git add -p                                      # 바뀐 부분을 하나씩 보여 주며 담을지 물어봄 (아래 표)
 git commit -m "camera: 차선 중심 오프셋 계산 (#12)"
-./scripts/check.sh camera                       # PR 전 검사 (스타일 + 빌드 + 테스트)
-git push -u origin HEAD                         # GitHub 에 올리기 (처음 push 하는 브랜치만 -u origin HEAD)
+./scripts/finish_task.sh                        # 마무리: 검사 → GitHub 에 올리기 → PR 만들기 링크 출력
 ```
 `git add -p` 의 질문에는 `y`(담기), `n`(안 담기), `s`(더 잘게 나누기), `q`(그만) 로 답합니다. 새로 만든 파일은 `-p` 로 안 보이므로 `git add <파일>` 로 담습니다.
 
@@ -189,7 +188,7 @@ git status    # 바뀐 파일이 없으면 깨끗하게 정리된 것
 
 | 증상 | 원인 → 해결 |
 |---|---|
-| `ros2: command not found` | 호스트 터미널입니다 → `./scripts/dev.sh` 로 컨테이너에 들어갑니다 |
+| `ros2: command not found`, `❌ ... 컨테이너 밖` 안내 | 호스트 터미널입니다 → `./scripts/dev.sh` 로 컨테이너에 들어갑니다 |
 | `Package 'xxx' not found` | 빌드를 안 했거나 `source install/setup.bash` 를 안 함 |
 | `No executable found` | `setup.py` 의 `console_scripts` 등록 후 다시 빌드하지 않음 |
 | 코드를 고쳤는데 그대로 | `--symlink-install` 없이 빌드함 → 붙여서 다시 빌드 |

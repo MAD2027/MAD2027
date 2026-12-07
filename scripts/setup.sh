@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "▶ pre-commit 훅 설치"
-pre-commit install --install-hooks
+./scripts/install_hooks.sh --install-hooks
 
 echo "▶ ROS 의존성 설치 (rosdep)"
 if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then

@@ -4,6 +4,9 @@
 #   ./scripts/check.sh camera     특정 팀 폴더의 패키지 + 그에 의존하는 패키지만 (+ 그 팀 펌웨어)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/guard.sh
+source scripts/guard.sh
+require_container
 
 team=${1:-}
 if [ -n "$team" ] && ! python3 scripts/teams.py list | grep -qx "$team"; then
@@ -12,7 +15,7 @@ fi
 
 echo "▶ 1/4 코드 스타일 (pre-commit)"
 for h in pre-commit commit-msg pre-push; do   # git 훅이 빠져 있으면 설치 (커밋 메시지·브랜치 규칙 검사 포함)
-  [ -f ".git/hooks/$h" ] || { pre-commit install >/dev/null && echo "  git 훅 설치 완료"; break; }
+  grep -qs "MAD guard" ".git/hooks/$h" || { ./scripts/install_hooks.sh >/dev/null && echo "  git 훅 설치 완료"; break; }
 done
 pre-commit run --all-files
 

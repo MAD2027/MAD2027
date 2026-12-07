@@ -30,6 +30,21 @@ git -c core.hooksPath=/dev/null commit -q -m "ci smoke base"
 git push -q origin main
 echo "복사한 파일 수: $(git ls-files | wc -l) ($src → $work)"
 
+step "0-1. 틀린 터미널·빠진 인자 안내 (#93)"
+expect_hint() {  # expect_hint <기대 문구> <명령...> : 실패하면서 그 문구를 보여 줘야 한다
+  local want=$1 out
+  shift
+  if out=$("$@" 2>&1); then fail "$* 가 성공했습니다 (안내하고 멈춰야 함)"; fi
+  grep -qF -- "$want" <<< "$out" || fail "$* 안내에 '$want' 가 없습니다: $out"
+}
+for s in check.sh finish_task.sh record_all.sh "new_package.sh camera x"; do
+  # shellcheck disable=SC2086
+  expect_hint "컨테이너 안에서 실행합니다" env MAD_IN_CONTAINER=0 ./scripts/$s
+done
+expect_hint "이미 컨테이너 안입니다" env MAD_IN_CONTAINER=1 ./scripts/dev.sh
+expect_hint "사용법:" ./scripts/start_task.sh
+expect_hint "사용법:" ./scripts/new_package.sh
+
 step "1. start_task.sh"
 ./scripts/start_task.sh camera 1 ci-smoke
 [ "$(git branch --show-current)" = "camera/1-ci-smoke" ] || fail "start_task.sh 가 camera/1-ci-smoke 브랜치를 만들지 않았습니다"
@@ -49,6 +64,9 @@ export SKIP=no-commit-to-branch
 
 step "2. check.sh (전체)"
 ./scripts/check.sh
+for h in pre-commit commit-msg pre-push; do
+  grep -q "MAD guard" ".git/hooks/$h" || fail "git 훅 $h 에 컨테이너 밖 안내가 없습니다"
+done
 
 # shellcheck disable=SC1091
 set +u
