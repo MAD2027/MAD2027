@@ -44,6 +44,7 @@
    ```bash
    cd MAD2027
    git remote set-url origin https://github.com/<조직>/<새 저장소>.git
+   git remote set-head origin --delete   # 빼면 새 저장소에 'HEAD' 라는 쓸모없는 브랜치가 생깁니다
    git push origin 'refs/remotes/origin/*:refs/heads/*' --tags
    ```
 5. 이슈·PR 기록은 압축을 풀어 JSON 으로 봅니다. GitHub 에 자동으로 다시 만들어지지는 않습니다.
