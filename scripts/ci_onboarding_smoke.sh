@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# 초보자가 처음 쓰는 스크립트를 임시 저장소에서 처음부터 끝까지 실행해 본다 (CI 의 onboarding job 과 같은 스크립트).
+#   ./scripts/dev.sh -- ./scripts/ci_onboarding_smoke.sh      # 로컬에서는 공용 컨테이너 안에서
+# 현재 작업 폴더(커밋하지 않은 변경 포함)를 임시 폴더로 복사해서 쓰므로 내 작업 폴더는 건드리지 않는다.
+#   1) start_task.sh   브랜치 이름이 규칙대로 만들어지는가
+#   2) check.sh        스타일 → 빌드 → 테스트 → 아두이노 (전체)
+#   3) new_package.sh  python / cpp 새 패키지가 만들어지고, 빌드·테스트·스타일 검사를 통과하는가
+set -euo pipefail
+cd "$(dirname "$0")/.."
+src=$PWD
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+work=$tmp/ws
+remote=$tmp/remote.git
+
+step() { printf '\n\033[1m=== %s ===\033[0m\n' "$*"; }
+fail() { printf '\033[31m실패: %s\033[0m\n' "$*" >&2; exit 1; }
+
+step "0. 작업 폴더를 임시 저장소로 복사"
+mkdir -p "$work"
+git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$work"
+export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@example.com GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@example.com
+git init -q --bare "$remote"
+cd "$work"
+git init -q -b main
+git remote add origin "$remote"
+git add -A
+git -c core.hooksPath=/dev/null commit -q -m "ci smoke base"
+git push -q origin main
+echo "복사한 파일 수: $(git ls-files | wc -l) ($src → $work)"
+
+step "1. start_task.sh"
+./scripts/start_task.sh camera 1 ci-smoke
+[ "$(git branch --show-current)" = "camera/1-ci-smoke" ] || fail "start_task.sh 가 camera/1-ci-smoke 브랜치를 만들지 않았습니다"
+# 잘못된 입력은 거절해야 한다 (이름 규칙을 어긴 설명)
+if ./scripts/start_task.sh camera 2 "Bad Name" >/dev/null 2>&1; then fail "start_task.sh 가 잘못된 설명을 받아들였습니다"; fi
+
+# 이 저장소의 브랜치/커밋 규칙 검사(no-commit-to-branch 등)는 CI 의 lint job 이 따로 한다.
+export SKIP=no-commit-to-branch
+
+step "2. check.sh (전체)"
+./scripts/check.sh
+
+# shellcheck disable=SC1091
+set +u
+source "/opt/ros/${ROS_DISTRO}/setup.bash"
+source install/setup.bash
+set -u
+
+for spec in "camera ci_smoke_py python" "lidar ci_smoke_cpp cpp"; do
+  read -r team pkg lang <<< "$spec"
+  step "3. new_package.sh $team $pkg $lang"
+  ./scripts/new_package.sh "$team" "$pkg" "$lang"
+  [ -f "src/$team/$pkg/launch/$team.launch.py" ] || fail "$pkg: 팀 런치 파일이 만들어지지 않았습니다"
+  [ -f "src/$team/$pkg/config/$pkg.yaml" ] || fail "$pkg: 파라미터 파일이 만들어지지 않았습니다"
+  colcon build --symlink-install --packages-select "$pkg"
+  set +u
+  source install/setup.bash
+  set -u
+  colcon test --packages-select "$pkg"
+  colcon test-result --verbose --test-result-base "build/$pkg"
+  # new_package.sh 가 만든 파일이 첫 커밋에서 스타일 검사(pre-commit)에 걸리지 않는지
+  mapfile -t files < <(find "src/$team/$pkg" -type f)
+  pre-commit run --files "${files[@]}"
+done
+
+step "초보자 경로 검사 통과"
