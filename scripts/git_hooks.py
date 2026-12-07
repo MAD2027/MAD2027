@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """git 훅 검사 (pre-commit 이 호출). 어떤 AI 도구나 사람이 작업해도 규칙 위반을 커밋·push 단계에서 막는다.
 
-  commit-msg <파일>   커밋 메시지 첫 줄이 `<팀>: <내용> (#이슈번호)` 인지
+  commit-msg <파일>   커밋 메시지 첫 줄을 `<팀>: <내용> (#이슈번호)` 로 맞춘다.
+                      빠진 팀·이슈 번호는 브랜치 이름에서 채우고(#95), 알 수 없으면 막는다
   pre-push            main 직접 push 금지, 브랜치 이름이 `<팀>/<이슈번호>-<설명>` 인지
 
 규칙의 기준: AGENTS.md "Git / PR 규칙", .github/workflows/pr-automation.yml 의 브랜치 검사.
@@ -30,13 +31,42 @@ def prefixes() -> list[str]:
     return [t["id"] for t in cfg["teams"]] + EXTRA_PREFIXES
 
 
+def current_branch() -> str:
+    return subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+
+
+def complete_subject(subject: str, branch: str, ids: list[str]) -> str | None:
+    """브랜치 이름 `<팀>/<이슈번호>-<설명>` 에서 빠진 `<팀>: ` 과 ` (#이슈번호)` 를 채운다. 알 수 없으면 None."""
+    names = "|".join(map(re.escape, ids))
+    found = re.match(rf"^({names})/(\d+)-", branch)
+    if not found:
+        return None
+    team, issue = found.groups()
+    if not re.match(rf"^({names}): ", subject):
+        subject = f"{team}: {subject}"
+    if not re.search(r" \(#\d+\)$", subject):
+        subject = f"{subject} (#{issue})"
+    return subject
+
+
 def commit_msg(path: str) -> int:
-    lines = [ln for ln in Path(path).read_text(encoding="utf-8").splitlines() if not ln.startswith("#")]
-    subject = next((ln.strip() for ln in lines if ln.strip()), "")
-    if not subject or AUTO_MESSAGE.match(subject):
+    file = Path(path)
+    lines = file.read_text(encoding="utf-8").splitlines(keepends=True)
+    index = next((i for i, ln in enumerate(lines) if ln.strip() and not ln.startswith("#")), None)
+    if index is None:
+        return 0
+    subject = lines[index].strip()
+    if AUTO_MESSAGE.match(subject):
         return 0
     ids = prefixes()
-    if re.match(rf"^({'|'.join(map(re.escape, ids))}): .+ \(#\d+\)$", subject):
+    full = rf"^({'|'.join(map(re.escape, ids))}): .+ \(#\d+\)$"
+    if re.match(full, subject):
+        return 0
+    completed = complete_subject(subject, current_branch(), ids)
+    if completed and re.match(full, completed):
+        lines[index] = completed + "\n"
+        file.write_text("".join(lines), encoding="utf-8")
+        print(f"✏️  커밋 메시지를 채웠습니다: {completed}")
         return 0
     print("❌ 커밋 메시지 형식이 규칙과 다릅니다.")
     print(f"   지금:  {subject}")
@@ -50,7 +80,7 @@ def commit_msg(path: str) -> int:
 def pre_push() -> int:
     local = os.environ.get("PRE_COMMIT_LOCAL_BRANCH", "").removeprefix("refs/heads/")
     if local in ("", "HEAD"):
-        local = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+        local = current_branch()
     remote = os.environ.get("PRE_COMMIT_REMOTE_BRANCH", "")
     to_ref = os.environ.get("PRE_COMMIT_TO_REF", "")
     if not remote.startswith("refs/heads/") or to_ref == ZERO:  # 태그 push, 원격 브랜치 삭제는 검사 안 함

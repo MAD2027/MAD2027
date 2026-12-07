@@ -47,7 +47,24 @@
         "redhat.vscode-yaml",
         "github.vscode-pull-request-github",
         "eamodio.gitlens"
-      ]
+      ],
+      // 저장할 때 커밋 검사(pre-commit)와 같은 규칙으로 정리 → 커밋이 "파일을 고쳤습니다" 로 실패하는 일이 줄어든다 (#95)
+      // 안 쓰는 import 삭제(fixAll)는 넣지 않는다: 작성 중인 import 가 저장할 때마다 지워진다
+      "settings": {
+        "files.eol": "\n",
+        "files.insertFinalNewline": true,
+        "files.trimFinalNewlines": true,
+        "files.trimTrailingWhitespace": true,
+        "files.associations": { "*.ino": "cpp" },
+        "C_Cpp.clang_format_style": "file",
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.formatOnSave": true,
+          "editor.codeActionsOnSave": { "source.organizeImports.ruff": "explicit" }
+        },
+        "[c]": { "editor.defaultFormatter": "ms-vscode.cpptools", "editor.formatOnSave": true },
+        "[cpp]": { "editor.defaultFormatter": "ms-vscode.cpptools", "editor.formatOnSave": true }
+      }
     }
   }
 }
