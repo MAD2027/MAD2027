@@ -124,7 +124,7 @@ git add -p && git commit -m "camera: 차선 중심 오프셋 계산 (#12)"
 | 상황 | 할 일 |
 |---|---|
 | 팀 이름/역할/인원 변경 | GitHub 팀 수정 → `config/teams.yml` 수정 → `python3 scripts/teams.py sync` → PR ([TEAM_GUIDE.md](TEAM_GUIDE.md#팀-구성-변경하기)) |
-| 새 pip/apt 의존성 | `requirements.txt` 또는 `package.xml` 에 추가 → PR 병합 → 이미지 자동 재빌드 → 모두 Rebuild Container |
+| 새 pip/apt 의존성 | `requirements.txt` 또는 `package.xml` 에 추가 → PR 병합 → 이미지 자동 재빌드 → 모두 [공용 이미지 업데이트](DEV_ENV.md#공용-이미지-업데이트) |
 | 본체 노트북 교체·업그레이드 | 새 본체에서 `--capture` → PR, 러너 재등록 |
 | ROS 배포판 변경 | [DEV_ENV.md - ROS 배포판을 바꿀 때](DEV_ENV.md#ros-배포판을-바꿀-때-관리자) |
 

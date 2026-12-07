@@ -195,6 +195,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: docker build -f .devcontainer/Dockerfile --build-arg ROS_DISTRO="$ROS_DISTRO" -t mad-dev .
+      - name: 이미지의 포매터 버전 확인 (requirements-dev.txt 와 같아야 함)
+        run: |
+          # devcontainer.json 이 /usr/local/bin 의 도구를 가리키므로 그 경로로 실행해 본다
+          for tool in ruff clang-format; do
+            want=$(sed -n "s/^$tool==//p" requirements-dev.txt)
+            [ -n "$want" ]
+            got=$(docker run --rm mad-dev "/usr/local/bin/$tool" --version)
+            echo "$got (기대: $want)"
+            grep -qF " $want" <<< "$got"
+          done
 
   onboarding:
     name: 온보딩 스크립트 (start_task / check / new_package)
