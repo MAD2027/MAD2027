@@ -46,7 +46,7 @@
 
 > AI 코딩 도구(Claude Code, Codex, Grok)를 쓴다면 3단계 후 [AI_TOOLS.md](AI_TOOLS.md) 를 보고 **컨테이너 안에서** 로그인합니다.
 
-> git·ROS2 가 처음이면 먼저 [BEGINNER.md](BEGINNER.md) 를 읽습니다 (30분).
+> **윈도우를 쓰는 새 팀원은 [FIRST_DAY.md](FIRST_DAY.md) 한 쪽만 따라 하면 됩니다.** 용어가 낯설면 나중에 [BEGINNER.md](BEGINNER.md) 를 읽습니다.
 
 1. GitHub 계정을 만들고, Organization 초대 메일을 수락합니다.
 2. 자기 OS 에 맞게 설치하고, [GitHub 로그인(SSH 키)](DEV_ENV.md#github-로그인-ssh-키-pc-마다-처음-한-번) 을 합니다: [윈도우](DEV_ENV.md#윈도우-노트북) / [우분투](DEV_ENV.md#우분투-노트북)

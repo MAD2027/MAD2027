@@ -35,6 +35,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/MAD2027/MAD2027/main/scripts
 | git·curl·Docker·GitHub CLI(`gh`) 설치, 우분투 노트북이면 VS Code + Dev Containers 확장 | sudo 비밀번호 입력 |
 | git 이름/이메일, ROS_DOMAIN_ID(팀 범위 검사) 를 `~/.bashrc` 에 설정 | 이름, 이메일, 팀, 배정받은 번호 입력 |
 | SSH 키 생성 → GitHub 에 등록, 22번 포트가 막혔으면 443 우회 | 브라우저가 열리면 표시된 코드 입력 후 **Authorize** 클릭 |
+| ssh-agent 시작·키 등록을 `~/.bashrc` 에 추가 (VS Code 컨테이너에서 push 하려면 필요, 이미 agent 가 있으면 그대로) | - |
 | Organization push 권한 확인 | 권한이 없다고 나오면 초대 수락 / 관리자에게 팀 추가 요청 |
 | `~/mad2027` 에 clone (https 로 받아 둔 저장소는 SSH 로 전환) | - |
 | 공용 이미지 받기, 컨테이너에서 `env_check.py` | - |
@@ -81,6 +82,7 @@ ssh -T git@github.com        # 처음엔 "Are you sure ...?" 에 yes 입력
   git fetch origin                                                # 에러 없이 끝나면 연결 성공
   ```
 - 이 설정은 컨테이너에도 그대로 전달됩니다. VS Code 컨테이너는 이름/이메일을 자동으로 복사하고, `./scripts/dev.sh` 는 호스트의 `~/.gitconfig`, `~/.ssh` 를 읽기 전용으로 연결합니다. 그래서 **git 설정은 항상 호스트에서** 바꿉니다 (컨테이너 안의 `git config --global` 은 실패합니다).
+- ⚠️ VS Code 컨테이너는 SSH **키 파일을 넘기지 않고, 실행 중인 ssh-agent 만 전달**합니다. `setup-host.sh` 가 `~/.bashrc` 에 agent 설정을 넣어 줍니다. 수동으로 설치했다면 이 스크립트를 한 번 실행하거나, VS Code 를 열기 전에 호스트 터미널에서 `ssh-add -l` 에 키가 보이는지 확인합니다 (없으면 `eval "$(ssh-agent -s)" && ssh-add`).
 
 ---
 
