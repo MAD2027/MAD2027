@@ -15,7 +15,7 @@ ROS2 Humble (Ubuntu 22.04) + Python/C++ + Arduino 기반 자율주행 프로젝�
 
 ## 시작하기
 
-**처음이라면 [docs/GUIDE.md](docs/GUIDE.md) (사용 설명서) 부터 읽으세요.**
+**처음 온 팀원은 [docs/FIRST_DAY.md](docs/FIRST_DAY.md) 한 쪽만 따라 하세요** (설치 → 확인 → 첫 PR). 전체 설명은 [docs/GUIDE.md](docs/GUIDE.md) 입니다.
 
 | 누구 | 읽을 문서 |
 |---|---|

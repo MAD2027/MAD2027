@@ -63,7 +63,7 @@ GitHub → **Issues → New issue** → 양식 선택
 
 ```bash
 ./scripts/start_task.sh camera 12 lane-offset
-# = git fetch origin main && git switch -c camera/12-lane-offset origin/main
+# = git fetch origin main && git switch -c camera/12-lane-offset --no-track origin/main
 ```
 
 `커밋하지 않은 변경이 있습니다. 먼저 커밋하거나 git stash 하세요.` 로 멈추면 (`git status` 로 무엇이 바뀌었는지 먼저 확인):

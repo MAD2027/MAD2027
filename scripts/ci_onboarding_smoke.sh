@@ -33,6 +33,14 @@ echo "복사한 파일 수: $(git ls-files | wc -l) ($src → $work)"
 step "1. start_task.sh"
 ./scripts/start_task.sh camera 1 ci-smoke
 [ "$(git branch --show-current)" = "camera/1-ci-smoke" ] || fail "start_task.sh 가 camera/1-ci-smoke 브랜치를 만들지 않았습니다"
+# 새 브랜치는 upstream 이 없어야 한다 (origin/main 을 따라가면 push / VS Code Publish Branch 가 막힘, #91)
+if git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then fail "start_task.sh 브랜치가 upstream 을 갖고 있습니다"; fi
+# 처음 올리기(= VS Code 의 Publish Branch) 뒤에는 git push 만으로 올라가야 한다
+git -c core.hooksPath=/dev/null commit -q --allow-empty -m "camera: ci smoke (#1)"
+git push -q -u origin HEAD
+git -c core.hooksPath=/dev/null commit -q --allow-empty -m "camera: ci smoke 2 (#1)"
+git -c push.default=simple push -q || fail "두 번째 git push 가 실패했습니다"
+[ "$(git rev-parse --abbrev-ref '@{u}')" = "origin/camera/1-ci-smoke" ] || fail "upstream 이 같은 이름의 원격 브랜치가 아닙니다"
 # 잘못된 입력은 거절해야 한다 (이름 규칙을 어긴 설명)
 if ./scripts/start_task.sh camera 2 "Bad Name" >/dev/null 2>&1; then fail "start_task.sh 가 잘못된 설명을 받아들였습니다"; fi
 

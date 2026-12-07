@@ -213,6 +213,29 @@ else
   fi
 fi
 
+# VS Code 의 컨테이너(Dev Containers)는 SSH 키 파일을 받지 않고, 실행 중인 ssh-agent 만 전달한다 (#91).
+# agent 가 이미 있으면(우분투 데스크톱 등) 그대로 두고, 없으면(WSL 등) 고정된 소켓으로 하나만 띄워 키를 등록한다.
+agent_begin="# >>> MAD ssh-agent >>>"; agent_end="# <<< MAD ssh-agent <<<"
+if $DRY; then
+  run "~/.bashrc 에 ssh-agent 시작·키 등록 설정 추가 (VS Code 컨테이너에서 push 하려면 필요)"
+else
+  touch ~/.bashrc
+  sed -i "/^${agent_begin}\$/,/^${agent_end}\$/d" ~/.bashrc
+  {
+    echo "$agent_begin"
+    cat <<'AGENT'
+if [ -z "${SSH_AUTH_SOCK:-}" ] || [ "$SSH_AUTH_SOCK" = "$HOME/.ssh/mad-agent.sock" ]; then
+  export SSH_AUTH_SOCK="$HOME/.ssh/mad-agent.sock"
+  ssh-add -l >/dev/null 2>&1
+  if [ $? -eq 2 ]; then rm -f "$SSH_AUTH_SOCK"; ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null; fi
+  ssh-add -l >/dev/null 2>&1 || ssh-add "$HOME/.ssh/id_ed25519" 2>/dev/null
+fi
+AGENT
+    echo "$agent_end"
+  } >> ~/.bashrc
+  ok "ssh-agent 설정 (~/.bashrc) - 새 터미널부터 적용"
+fi
+
 # ── 6. 저장소 받기 ────────────────────────────────────────────
 say "저장소 받기"
 if [ -d "$DIR/.git" ]; then
@@ -240,7 +263,7 @@ ok "이미지 준비"
 
 # ── 끝 ────────────────────────────────────────────────────────
 printf '\n\033[1m✅ 설치 완료\033[0m\n'
-info "새 터미널을 열거나 'source ~/.bashrc' (ROS_DOMAIN_ID 적용)"
+info "새 터미널을 열거나 'source ~/.bashrc' (ROS_DOMAIN_ID, ssh-agent 적용)"
 id -nG "$USER" | tr ' ' '\n' | grep -qx docker && ! id -nG | tr ' ' '\n' | grep -qx docker && info "docker 를 sudo 없이 쓰려면 로그아웃 후 다시 로그인 (WSL 은 'wsl --shutdown')"
 if $WSL; then info "윈도우 VS Code 에서: 우분투 터미널에 'code $DIR' → Reopen in Container"
 elif $VSCODE; then info "VS Code: 'code $DIR' → Reopen in Container"; fi

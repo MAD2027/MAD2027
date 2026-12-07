@@ -21,5 +21,7 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "커밋하지 않은 변경이 있습니다. 먼저 커밋하거나 git stash 하세요."; exit 1
 fi
 git fetch origin main
-git switch -c "$branch" origin/main
+# --no-track: upstream 을 origin/main 으로 두면 git push 가 "upstream 이름이 다르다" 며 실패하고,
+# VS Code 가 "Publish Branch" 대신 "Sync Changes" 를 보여 준다 (#91)
+git switch -c "$branch" --no-track origin/main
 echo "✅ $branch 브랜치에서 작업을 시작하세요. 첫 push 후 Draft PR 을 열면 진행 상황이 보드에 보입니다."
