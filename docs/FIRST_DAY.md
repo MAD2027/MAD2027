@@ -3,7 +3,7 @@
 이 한 쪽만 위에서 아래로 따라 하면 됩니다. 다른 문서는 **오늘 읽지 않아도 됩니다.**
 (우분투 노트북은 [DEV_ENV.md](DEV_ENV.md#우분투-노트북) 로 설치한 뒤 3번부터 같습니다.)
 
-> ⚠️ 아직 윈도우 새 노트북에서 처음부터 끝까지 따라 해 본 사람이 없습니다. 막히면 화면을 그대로 팀 채팅에 올리고, 6번 표에 한 줄 남겨 주세요.
+> ⚠️ 아직 윈도우 새 노트북에서 처음부터 끝까지 따라 해 본 사람이 없습니다. 막히면 화면을 그대로 팀 채팅에 올리고, 4번의 첫 PR 기록에도 적어 주세요.
 
 **터미널은 세 가지입니다.** 각 단계의 제목에 적힌 곳에서만 입력합니다.
 
@@ -14,7 +14,8 @@
 | 컨테이너 | VS Code 메뉴 **터미널 → 새 터미널** (2번을 끝낸 뒤) | `ubuntu@...:/ws$` |
 
 ## 0. 시작 전 준비
-- GitHub 계정을 만들고, [Organization 초대](https://github.com/orgs/MAD2027/invitation)를 수락합니다.
+- GitHub 계정을 만들어 아이디를 관리자에게 알리고, [Organization 초대](https://github.com/orgs/MAD2027/invitation)를 수락합니다.
+- 관리자가 나를 **팀(`team-...`)에 넣었는지** 확인합니다 (넣지 않으면 4번에서 올리기가 거절됩니다).
 - 관리자에게 **내 팀**과 **ROS_DOMAIN_ID 번호**를 받습니다 ([번호 범위](TEAM_GUIDE.md#ros_domain_id-배정)).
 - 충전기를 연결하고, 빠른 와이파이를 씁니다. 약 4GB 를 내려받습니다.
 
@@ -40,7 +41,7 @@ wsl --shutdown
 
 ## 2. 개발 환경 열기
 
-**[우분투]** VS Code 를 **반드시 우분투 터미널에서** 엽니다 (그래야 GitHub 로그인이 컨테이너까지 전달됩니다).
+**[우분투]** VS Code 는 **우분투 터미널에서** 엽니다 (윈도우 시작 메뉴에서 열지 않습니다).
 ```bash
 code ~/mad2027
 ```
@@ -53,7 +54,7 @@ VS Code 오른쪽 아래의 **Reopen in Container** 를 누릅니다 (안 보이
 ssh -T git@github.com
 ```
 ✅ `Hi <내 아이디>! You've successfully authenticated` → 통과.
-❌ `Permission denied` → VS Code 를 모두 닫고, 우분투를 새로 열어 2번부터 다시.
+❌ `Permission denied` → VS Code 를 모두 닫고, PowerShell 에서 `wsl --shutdown` 을 실행한 뒤, 우분투를 새로 열어 2번부터 다시.
 
 **3-2. [컨테이너]** 빌드·테스트 전체 (몇 분).
 ```bash
@@ -70,11 +71,15 @@ ssh -T git@github.com
 ./scripts/start_task.sh docs 83 first-day-hong
 ```
 
-**4-3.** VS Code 에서 `docs/FIRST_DAY.md` 를 열고, 맨 아래 6번 표에 **내 줄을 하나 추가**하고 저장(`Ctrl+S`)합니다.
+**4-3.** VS Code 왼쪽 파일 목록에서 `docs` 폴더를 오른쪽 클릭 → **새 파일** → 이름에 `first-day/hong.md` (내 이름). 아래 두 줄을 내 말로 쓰고 저장(`Ctrl+S`)합니다.
+```markdown
+- 날짜:
+- 가장 오래 걸리거나 헷갈린 곳:
+```
 
 **4-4. 커밋** (VS Code 버튼)
 1. 왼쪽 **소스 제어** 아이콘(갈라진 선 모양)을 누릅니다.
-2. `FIRST_DAY.md` 옆의 **+** 를 누릅니다.
+2. `hong.md` 옆의 **+** 를 누릅니다.
 3. 위 입력칸에 `docs: 첫날 기록 추가 (#83)` 를 쓰고 **커밋(Commit)** 을 누릅니다.
 
 **4-5. 올리기**: 같은 자리에 생긴 **게시 브랜치(Publish Branch)** 를 누릅니다.
@@ -98,6 +103,7 @@ git switch main && git pull --ff-only
 | `ros2: command not found`, `No module named pre_commit` | 컨테이너가 아닌 곳입니다 → VS Code 의 터미널에서 실행 (`ubuntu@...:/ws$`) |
 | 커밋을 눌렀는데 오류 창 | **명령 출력 표시(Show Command Output)** 를 눌러 읽습니다. 파일이 자동으로 고쳐졌으면 **+** 를 다시 누르고 커밋. `커밋 메시지 형식` 이면 4-4 의 모양대로 |
 | 게시/올리기에서 `Permission denied (publickey)` | 3-1 부터 다시 |
+| 게시/올리기에서 `Permission to MAD2027/MAD2027.git denied to <아이디>` | 아직 팀에 들어가지 않은 것입니다 → 관리자에게 팀 추가를 요청 (설치 문제가 아님) |
 | 3-1 에서 `Connection timed out` | 학교·회사 와이파이가 SSH(22번)를 막은 것입니다 → 휴대폰 핫스팟 등 다른 네트워크에서 다시 하고, 팀 채팅에 알립니다 |
 | 4-2 에서 `커밋하지 않은 변경이 있습니다` | 파일을 고치기 전에 브랜치를 만들어야 합니다. 팀 채팅에 문의 |
 | 4-6 에서 노란 버튼이 없음 | 저장소의 **Pull requests → New pull request** 에서 내 브랜치를 고릅니다 |
@@ -105,7 +111,4 @@ git switch main && git pull --ff-only
 
 **다음에 필요할 때**: 용어와 실습 [BEGINNER.md](BEGINNER.md) · 작업 규칙 [CONTRIBUTING.md](CONTRIBUTING.md) · 설치 상세 [DEV_ENV.md](DEV_ENV.md)
 
-## 6. 첫날 기록 (해 본 사람이 한 줄씩)
-
-| 날짜 | GitHub 아이디 | 가장 오래 걸리거나 헷갈린 곳 |
-|---|---|---|
+첫날 기록은 [first-day/](first-day/) 폴더에 사람마다 파일 하나씩 쌓입니다 (한 파일을 같이 고치지 않아서 충돌이 나지 않습니다).
