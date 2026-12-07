@@ -16,13 +16,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         sudo git curl ca-certificates bash-completion usbutils \
         python3-pip python3-pytest python3-yaml \
         python3-colcon-common-extensions python3-rosdep \
-        clang-format gdb \
+        gdb \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/v${ARDUINO_CLI_VERSION}/install.sh \
         | BINDIR=/usr/local/bin sh -s ${ARDUINO_CLI_VERSION}
 
 # Python 패키지 (버전 고정): requirements.txt = 실행용, requirements-dev.txt = 개발 도구
+# clang-format 은 apt(14) 가 아니라 여기의 pip 버전을 쓴다 (커밋 검사와 같은 버전)
 COPY requirements.txt requirements-dev.txt /tmp/
 RUN pip3 install --no-cache-dir -r /tmp/requirements.txt -r /tmp/requirements-dev.txt
 

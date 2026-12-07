@@ -45,6 +45,16 @@ expect_hint "이미 컨테이너 안입니다" env MAD_IN_CONTAINER=1 ./scripts/
 expect_hint "사용법:" ./scripts/start_task.sh
 expect_hint "사용법:" ./scripts/new_package.sh
 
+step "0-2. 저장 시 정리 도구의 버전 = 커밋 검사 버전 (#97)"
+same_version() {  # same_version <pip 이름> <pre-commit 저장소 이름>
+  local pip hook
+  pip=$(sed -n "s/^$1==//p" requirements-dev.txt)
+  hook=$(grep -A1 "repo: .*/$2\$" .pre-commit-config.yaml | sed -n 's/^ *rev: v//p')
+  [ -n "$pip" ] && [ "$pip" = "$hook" ] || fail "$1 버전이 다릅니다: requirements-dev.txt=$pip, .pre-commit-config.yaml=$hook"
+}
+same_version ruff ruff-pre-commit
+same_version clang-format mirrors-clang-format
+
 step "1. start_task.sh"
 ./scripts/start_task.sh camera 1 ci-smoke
 [ "$(git branch --show-current)" = "camera/1-ci-smoke" ] || fail "start_task.sh 가 camera/1-ci-smoke 브랜치를 만들지 않았습니다"

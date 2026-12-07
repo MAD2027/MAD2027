@@ -31,7 +31,8 @@ jobs:
     env:
       KIND: ${{ inputs.kind || (github.event.schedule == '37 1 1 * *' && 'monthly' || 'weekly') }}
     steps:
-      - uses: actions/checkout@v7   # .github/scripts 용
+      # .github/scripts 용
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: 저장소 전체 bundle 만들기
         env:
@@ -53,7 +54,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: GitHub 기록 내려받기
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         with:
           script: |
             const backup = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/backup.js`);
@@ -68,7 +69,7 @@ jobs:
           (cd out && sha256sum mad.bundle github-data.tar.gz > SHA256SUMS && cat SHA256SUMS)
 
       - name: 릴리스 첨부, 오래된 백업 정리, 노션 기록
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATABASE_ID: ${{ vars.NOTION_DATABASE_ID }}
@@ -101,7 +102,7 @@ jobs:
     if: always()
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         env:
           RESULT: ${{ needs.backup.result }}
         with:

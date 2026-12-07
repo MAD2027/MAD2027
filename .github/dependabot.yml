@@ -1,4 +1,5 @@
-# GitHub Actions 버전 자동 업데이트 PR
+# GitHub Actions 버전 자동 업데이트 PR (월 1회, 하나로 묶음)
+# 워크플로는 커밋 SHA 로 고정하고 주석에 버전을 적는다. Dependabot 이 둘 다 함께 올린다 (#97)
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -6,3 +7,6 @@ updates:
     schedule:
       interval: monthly
     labels: [type:chore]
+    groups:
+      actions:
+        patterns: ["*"]
