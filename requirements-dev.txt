@@ -1,3 +1,6 @@
 # 개발 도구 버전 고정 (모두 같은 버전을 쓰도록). 올릴 때는 PR 로.
 # PyYAML 은 Ubuntu 22.04 의 python3-yaml(apt) 을 사용한다 (pip 로 덮어쓰면 충돌).
 pre-commit==4.0.1
+# VS Code 저장 시 정리용. 커밋 검사(.pre-commit-config.yaml 의 rev)와 반드시 같은 버전이어야 한다 (#97)
+ruff==0.8.4
+clang-format==19.1.6

@@ -16,7 +16,7 @@ jobs:
     name: 팀 라벨
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/labeler@v7
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13  # v7.0.0
         with:
           sync-labels: false
 
@@ -28,8 +28,9 @@ jobs:
     if: always()
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7   # base 브랜치(.github/teams.json 읽기용)
-      - uses: actions/github-script@v8
+      # base 브랜치(.github/teams.json 읽기용)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -138,7 +139,7 @@ jobs:
     if: vars.PROJECT_URL != ''
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/add-to-project@v1.0.2
+      - uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05  # v2.0.1
         with:
           project-url: ${{ vars.PROJECT_URL }}
           github-token: ${{ secrets.PROJECT_TOKEN }}

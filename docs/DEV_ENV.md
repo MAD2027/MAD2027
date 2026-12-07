@@ -247,8 +247,12 @@ claude        # 또는 codex, grok
 
 ## 공용 이미지 업데이트
 의존성(package.xml, requirements.txt)이나 Dockerfile 이 main 에 병합되면 이미지가 자동으로 다시 빌드됩니다.
-- VS Code: `F1` → **Dev Containers: Rebuild Container**
-- 터미널: `./scripts/dev.sh --pull`
+
+**Rebuild Container 만으로는 새 이미지가 되지 않습니다** (PC 에 이미 있는 이미지를 그대로 씁니다). 두 단계를 순서대로 합니다.
+1. [호스트] 새 이미지 받기 (윈도우는 우분투 터미널): `cd ~/mad2027 && ./scripts/dev.sh --pull`
+2. 새 이미지로 다시 열기
+   - VS Code: `F1` → **Dev Containers: Rebuild Container**
+   - 터미널: 열려 있는 컨테이너를 모두 `exit` 한 뒤 `./scripts/dev.sh`
 
 ## 자주 쓰는 스크립트
 
@@ -277,7 +281,7 @@ claude        # 또는 codex, grok
 |---|---|
 | Reopen in Container 에서 이미지를 받지 못함 (`denied`, `not found`) | 관리자가 아직 공용 이미지를 만들지 않았거나 비공개 상태입니다 ([ORG_SETUP.md 7단계](ORG_SETUP.md)). 임시로 `F1` → Reopen in Container → **로컬 빌드** 설정을 선택합니다. |
 | 다른 사람 토픽이 보임 | `echo $ROS_DOMAIN_ID` 확인 후 본인 번호로 설정하고 컨테이너를 다시 엽니다 |
-| `env_check` 에서 ❌ | 컨테이너 밖(호스트)에서 실행했거나 이미지가 오래된 것입니다. 컨테이너 안에서 실행하고 Rebuild 합니다 |
+| `env_check` 에서 ❌ | 컨테이너 밖(호스트)에서 실행했거나 이미지가 오래된 것입니다. 컨테이너 안에서 실행하고, 그래도 ❌ 면 [공용 이미지 업데이트](#공용-이미지-업데이트)를 합니다 |
 | rviz2 창이 안 뜸 | 우분투: 호스트에서 `xhost +local:` 실행. 윈도우: `wsl --update` 로 WSLg 최신화 |
 | `Package 'xxx' not found` | `source install/setup.bash`. 새 의존성이면 `rosdep install --from-paths src --ignore-src -y` |
 | `git push` 에서 `Permission denied (publickey)` | SSH 키가 GitHub 에 등록되지 않았거나 다른 키입니다. 호스트에서 `ssh -T git@github.com` 으로 확인합니다. VS Code 컨테이너에서만 실패하면 호스트에서 `ssh-add ~/.ssh/id_ed25519` 후 컨테이너를 다시 엽니다 |
