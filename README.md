@@ -139,6 +139,7 @@ src/camera|gps|lidar|control/   팀별 ROS 2 패키지
 src/fusion/              센서 융합·판단 (4팀 공동)
 src/interfaces/          팀 간 공용 메시지 (mad_interfaces)
 src/bringup/             통합 런치, 노드 상태 감시 (mad_bringup)
+src/sim/                 시뮬레이터 연동 (mad_sim, 아직 비어 있음)
 firmware/arduino/        아두이노 스케치
 CLAUDE.md                AI 코딩 도구 지침
 ```
