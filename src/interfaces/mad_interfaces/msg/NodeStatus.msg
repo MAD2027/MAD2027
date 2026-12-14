@@ -6,7 +6,7 @@ uint8 WARN=1
 uint8 ERROR=2
 
 std_msgs/Header header
-string team          # config/teams.yml 의 팀 id (camera, gps, lidar, control ...)
+string team          # 팀 id (camera, gps, lidar, control, fusion ...)
 string node_name
 uint8 level
 string message

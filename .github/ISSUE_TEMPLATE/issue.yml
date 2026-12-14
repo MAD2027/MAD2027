@@ -1,0 +1,40 @@
+name: "작업 / 버그"
+description: 새 작업이나 버그를 등록합니다. 모든 작업은 이슈부터 시작합니다.
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 종류
+      options:
+        - 기능 개발
+        - 버그
+        - 팀 간 메시지 변경 (src/interfaces)
+    validations:
+      required: true
+  - type: dropdown
+    id: team
+    attributes:
+      label: 담당 팀
+      options:
+        - camera
+        - gps
+        - lidar
+        - control
+        - fusion
+        - 공용
+    validations:
+      required: true
+  - type: textarea
+    id: body
+    attributes:
+      label: 내용
+      description: 무엇을 왜 하나요? 버그면 재현 방법과 기대 결과를 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 조건
+      value: |
+        - [ ]
+        - [ ] ./mad test 통과

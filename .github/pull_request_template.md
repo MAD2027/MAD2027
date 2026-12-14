@@ -1,5 +1,3 @@
-<!-- 제목 형식: [팀] 무엇을 했는지  예) [camera] 차선 중심 오프셋 발행 -->
-
 ## 연결된 이슈
 Closes #
 
@@ -7,20 +5,10 @@ Closes #
 -
 
 ## 테스트 방법
-<!-- 리뷰어가 그대로 따라 할 수 있게. 예) colcon test --packages-select lane_detector -->
-- [ ] `./scripts/check.sh` 통과
+<!-- 예) ./mad test camera_lane, rosbag 재생으로 확인 -->
+- [ ] `./mad test` 통과
 -
 
 ## 다른 팀 영향
+<!-- 토픽·메시지가 새로 생기거나 바뀌면 적고, src/fusion/mad_fusion/config/fusion_inputs.yaml 반영 여부를 적는다 -->
 - [ ] 없음
-- [ ] 있음 → 영향 받는 팀: <!-- @org/team-xxx -->  /  변경된 토픽·메시지:
-
-## AI 도구 사용
-<!-- 사용한 도구를 모두 체크하면 ai:* 라벨이 자동으로 붙고 주간/월간 리포트에 집계됩니다 -->
-- [ ] 사용 안 함
-- [ ] Claude Code
-- [ ] Codex
-- [ ] Grok
-- [ ] 기타:
-- [ ] (AI 사용 시) AI 가 만든 코드를 직접 읽고 이해했으며, 이 PR 의 책임은 작성자인 나에게 있다
-- [ ] (AI 사용 시) 공용 개발 컨테이너에서 빌드/테스트를 실행했다 (못 했다면 이유: )

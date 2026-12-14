@@ -1,9 +1,12 @@
 # src/camera
 
-`camera` 팀의 ROS2 패키지를 이 폴더 아래에 둡니다. (담당: CODEOWNERS 참고)
+`camera` 팀의 ROS 2 패키지를 이 폴더 아래에 둡니다.
 
-새 패키지 만들기:
+새 패키지 만들기 (컨테이너 안에서):
 
 ```bash
-./scripts/new_package.sh camera <패키지이름> python   # 또는 cpp
+cd src/camera
+ros2 pkg create <패키지이름> --build-type ament_python --license Apache-2.0 --dependencies rclpy mad_interfaces   # C++ 은 ament_cmake, rclcpp
+cd ../..
+./mad build <패키지이름>
 ```
