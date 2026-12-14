@@ -1,0 +1,40 @@
+# 월간 진행 기록 → 노션 "작업 기록" 데이터베이스 (매월 1일, 지난달 기록)
+# 필요한 설정: Settings → Secrets and variables → Actions
+#   Secret   NOTION_TOKEN        노션 연결(Integration) 토큰
+#   Variable NOTION_DATABASE_ID  "작업 기록" 데이터베이스 ID
+name: 월간 기록
+
+on:
+  schedule:
+    - cron: "13 0 1 * *"   # 매월 1일 09:13 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  report:
+    name: 노션 월간 기록
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: ${{ vars.NOTION_DATABASE_ID }}
+        with:
+          script: |
+            const report = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/report.js`);
+            const data = await report.collect({ github, context, period: report.lastMonth() });
+            await core.summary.addRaw(report.toMarkdown(data)).write();
+
+            const { NOTION_TOKEN: token, NOTION_DATABASE_ID: databaseId } = process.env;
+            if (!token || !databaseId) {
+              core.setFailed('NOTION_TOKEN(Secret) 또는 NOTION_DATABASE_ID(Variable) 가 없습니다. 저장소 Settings → Secrets and variables → Actions 에서 설정하세요.');
+              return;
+            }
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const url = await report.toNotion({ data, token, databaseId, runUrl });
+            core.notice(`노션 기록: ${url}`);
