@@ -121,6 +121,34 @@ git push -u origin HEAD
 # 5) 출력된 링크로 PR 을 만들고 양식을 채운다
 ```
 
+### 브랜치 만들기 (2단계 자세히)
+
+브랜치는 **내 PC 터미널(컨테이너 밖)** 에서 만듭니다. 프롬프트가 `ubuntu@mad-dev:/ws$` 이면 컨테이너 안이므로 `exit` 로 나옵니다. 코드 수정과 `./mad test` 는 브랜치를 만든 뒤에 합니다.
+
+```bash
+# ① 저장소 폴더로 이동 (2장에서 받은 위치)
+cd ~/mad2027
+
+# ② 작업 중이던 변경이 없는지 확인. "nothing to commit, working tree clean" 이 나와야 한다
+git status
+
+# ③ main 으로 이동해서 GitHub 의 최신 내용을 받는다
+git switch main
+git pull
+
+# ④ 새 브랜치를 만들고 바로 그 브랜치로 이동한다 (이름: 팀/짧은설명)
+git switch -c camera/lane-info
+
+# ⑤ 지금 어느 브랜치인지 확인한다. camera/lane-info 가 나오면 성공
+git branch --show-current
+```
+
+- **이름 규칙**: `팀/짧은설명`. 팀은 `camera`, `gps`, `lidar`, `control`, `fusion` 중 하나, 설명은 영어 소문자와 `-` 로 짧게 씁니다. 예: `gps/ntrip-reconnect`, `control/pid-gain`. 이슈 번호는 브랜치 이름이 아니라 커밋 메시지(`... (#12)`)에 씁니다.
+- 브랜치는 **내 PC 에만** 만들어집니다. GitHub 에는 4단계 `git push -u origin HEAD` 를 할 때 올라갑니다.
+- ②에서 바꾼 파일이 남아 있다고 나오면, 이전 작업을 먼저 커밋하거나 `git stash` 로 치워 둔 뒤 진행합니다. 잘 모르겠으면 팀원에게 묻습니다.
+- 이미 만든 브랜치로 돌아갈 때는 `-c` 없이 `git switch camera/lane-info` 입니다.
+- `main` 에서 바로 고치고 커밋하지 않습니다. 실수로 `main` 에서 파일을 고쳤다면 커밋하기 전에 `git switch -c 팀/짧은설명` 을 실행하면 고친 내용이 그대로 새 브랜치로 따라옵니다.
+
 - `main` 에는 PR 로만 병합합니다. CI(**빌드·테스트**)가 통과해야 병합할 수 있습니다. 다른 팀원 리뷰는 필수가 아닙니다.
 - 작업이 하루를 넘기면 매일 main 을 받아 둡니다: `git pull origin main`
 - 다른 팀에 보내는 토픽·메시지가 생기거나 바뀌면 PR 에 적습니다. 팀 간 메시지는 [docs/INTERFACES.md](docs/INTERFACES.md), 융합·통합 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
