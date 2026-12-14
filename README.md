@@ -71,9 +71,13 @@ GitHub 에 push 하려면 SSH 키를 등록합니다 (PC 마다 한 번).
 ```bash
 git config --global user.name "홍길동"
 git config --global user.email "github-가입-이메일"
+git config --global pull.rebase false   # git pull 이 "divergent branches" 오류 없이 병합하도록
 ssh-keygen -t ed25519            # 질문에는 모두 Enter
 cat ~/.ssh/id_ed25519.pub        # 출력된 한 줄을 GitHub → Settings → SSH and GPG keys → New SSH key 에 붙여 넣기
+ssh -T git@github.com            # 처음 묻는 질문에 yes. "Hi <내아이디>!" 가 나오면 성공
 ```
+
+GitHub 아이디를 팀장에게 알려 저장소(MAD2027/MAD2027)에 초대를 받아야 push 할 수 있습니다. 초대 메일의 **Accept** 를 누릅니다.
 
 저장소를 받고 ROS 번호(ROS_DOMAIN_ID)를 정합니다. 같은 와이파이의 다른 사람과 토픽이 섞이지 않도록 사람마다 다른 번호를 씁니다.
 
@@ -121,6 +125,27 @@ git push -u origin HEAD
 # 5) 출력된 링크로 PR 을 만들고 양식을 채운다
 ```
 
+위 명령의 `camera_lane`, `camera/lane-info`, `#12` 는 예시입니다. 내 패키지 이름·브랜치·이슈 번호로 바꿔 씁니다. 아래는 단계별 자세한 설명입니다.
+
+**터미널은 두 개를 띄워 두면 편합니다.**
+
+| 터미널 | 프롬프트 | 하는 일 |
+|---|---|---|
+| 내 PC 터미널 | `이름@내PC:~/mad2027$` | git (브랜치, 커밋, push), 편집기 열기 |
+| 컨테이너 터미널 (`./mad dev`) | `ubuntu@mad-dev:/ws$` | `./mad build`, `./mad test`, `./mad run`, `ros2 ...` |
+
+두 터미널은 같은 폴더를 보므로, PC 편집기에서 저장한 내용이 컨테이너에 바로 보입니다.
+
+### 이슈 만들기 (1단계 자세히)
+
+1. GitHub 저장소 페이지 → **Issues** → **New issue** → **작업 / 버그** 양식을 고릅니다.
+2. 제목은 할 일을 한 줄로 씁니다. 예: `차선 정보를 /camera/lane_info 로 발행`
+3. **종류**(기능 개발 / 버그 / 팀 간 메시지 변경), **담당 팀**, **내용**, **완료 조건**을 채웁니다.
+4. 오른쪽 **Assignees** 에서 나를 지정하고 **Create** 를 누릅니다.
+5. 제목 옆에 생긴 번호(예: `#12`)를 기억해 둡니다. 커밋 메시지와 PR 에 씁니다.
+
+이슈 하나는 PR 하나로 끝낼 수 있는 크기(며칠 안)로 나눕니다. 크면 여러 이슈로 쪼갭니다.
+
 ### 브랜치 만들기 (2단계 자세히)
 
 브랜치는 **내 PC 터미널(컨테이너 밖)** 에서 만듭니다. 프롬프트가 `ubuntu@mad-dev:/ws$` 이면 컨테이너 안이므로 `exit` 로 나옵니다. 코드 수정과 `./mad test` 는 브랜치를 만든 뒤에 합니다.
@@ -149,9 +174,110 @@ git branch --show-current
 - 이미 만든 브랜치로 돌아갈 때는 `-c` 없이 `git switch camera/lane-info` 입니다.
 - `main` 에서 바로 고치고 커밋하지 않습니다. 실수로 `main` 에서 파일을 고쳤다면 커밋하기 전에 `git switch -c 팀/짧은설명` 을 실행하면 고친 내용이 그대로 새 브랜치로 따라옵니다.
 
+### 코드 고치고 확인하기 (3단계 자세히)
+
+팀 폴더(`src/camera` 등)에 아직 패키지가 없으면 **컨테이너 터미널**에서 먼저 만듭니다. 이름은 `팀_기능` 으로 짓습니다 (예: `camera_lane`, `gps_localization`).
+
+```bash
+cd src/camera
+ros2 pkg create camera_lane --build-type ament_python --license Apache-2.0 --dependencies rclpy mad_interfaces
+# C++ 이면 --build-type ament_cmake --dependencies rclcpp mad_interfaces
+cd /ws
+```
+
+고친 뒤에는 **컨테이너 터미널**에서 확인합니다.
+
+```bash
+./mad build camera_lane      # 내 패키지와 의존 패키지만 빌드 (빠름)
+./mad test camera_lane       # 빌드 + 테스트. "✅ 테스트 통과" 가 나와야 한다
+./mad test                   # PR 올리기 전에 한 번은 전체 테스트 (CI 와 같은 검사)
+```
+
+- 실패하면 `❌` 위에 출력된 내용을 읽습니다. 자세한 기록은 `log/latest_test` 에 있습니다.
+- 새로 만든 노드를 직접 돌려 보려면 `ros2 run camera_lane <노드이름>`, 다른 터미널에서 `ros2 topic list`, `ros2 topic echo <토픽>` 으로 확인합니다.
+- 전체 시스템에 넣을 준비가 되면 `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 내 런치를 한 줄 추가하는 PR 을 따로 올립니다. 자세한 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
+- 테스트를 지우거나 건너뛰게 만들어서 통과시키지 않습니다.
+
+### 커밋하고 올리기 (4단계 자세히)
+
+**내 PC 터미널**에서 합니다.
+
+```bash
+# ① 무엇이 바뀌었는지 확인. 올리면 안 되는 파일(개인 설정, 큰 데이터)이 없는지 본다
+git status
+git diff
+
+# ② 모두 담고 커밋. 메시지 형식: <팀>: <무엇을 했는지> (#이슈)
+git add -A
+git commit -m "camera: 차선 정보 발행 (#12)"
+
+# ③ GitHub 에 올린다. 처음 한 번만 -u origin HEAD, 그다음부터는 git push 만
+git push -u origin HEAD
+```
+
+- 팀 자리에는 `camera`, `gps`, `lidar`, `control`, `fusion`, 공용 영역이면 `shared` 를 씁니다.
+- 커밋은 의미 있는 단위로 여러 번 해도 됩니다. 각각 `(#12)` 를 붙입니다.
+- `build/`, `install/`, `log/`, `bags/`, `*.mcap` 등은 `.gitignore` 에 있어 자동으로 빠집니다. 녹화 파일은 저장소가 아니라 공유 드라이브에 올립니다.
+- `git push --force` 는 쓰지 않습니다.
+- push 가 `rejected` 로 거절되면 GitHub 쪽 내 브랜치에 내가 없는 커밋이 있는 것입니다. `git pull` 로 받은 뒤 다시 `git push` 합니다.
+
+### PR 만들기 (5단계 자세히)
+
+1. push 하면 터미널에 `remote: https://github.com/MAD2027/MAD2027/pull/new/camera/lane-info` 같은 링크가 나옵니다. 그 링크를 엽니다. (놓쳤으면 저장소 페이지 위쪽의 **Compare & pull request** 버튼)
+2. 위쪽이 `base: main` ← `compare: camera/lane-info` 인지 확인합니다.
+3. 제목은 커밋 메시지처럼 `camera: 차선 정보 발행 (#12)` 로 씁니다.
+4. 본문 양식을 채웁니다.
+   - **연결된 이슈**: `Closes #12`. 이렇게 쓰면 PR 이 병합될 때 이슈가 자동으로 닫힙니다.
+   - **변경 내용**: 무엇을 왜 바꿨는지 짧게.
+   - **테스트 방법**: 실행한 명령(`./mad test camera_lane`, bag 재생 등)과 결과.
+   - **다른 팀 영향**: 새로 발행하거나 바꾼 토픽·메시지. 없으면 "없음" 에 체크.
+5. 아직 작업 중이면 **Create pull request** 옆 화살표 → **Create draft pull request**, 다 됐으면 **Create pull request**. 드래프트는 나중에 **Ready for review** 로 바꿉니다.
+
+PR 을 만든 뒤:
+
+- PR 아래쪽 **빌드·테스트** 검사가 초록색 ✅ 이 될 때까지 기다립니다 (수 분).
+- 빨간색 ❌ 이면 **Details** 를 눌러 어느 단계(의존성 설치 / ROS 빌드 / ROS 테스트 / 아두이노 컴파일)에서 실패했는지 봅니다. 내 PC 에서 고쳐 커밋·push 하면 같은 PR 에 자동으로 추가되고 검사가 다시 돌아갑니다. 새 PR 을 만들 필요는 없습니다.
+- 내 PC 에서는 통과하는데 CI 만 실패하면, 대개 `package.xml` 이나 `requirements.txt` 에 의존성을 안 적은 경우입니다 (4장 참고).
+- ✅ 이 되면 **Squash and merge** 로 병합합니다. 이 저장소는 이 방식만 쓰며, 브랜치의 커밋들이 main 에 커밋 하나로 들어갑니다. GitHub 의 브랜치는 병합하면 자동으로 지워집니다.
+
+병합한 뒤 내 PC 터미널에서 정리합니다.
+
+```bash
+git switch main
+git pull
+git branch -D camera/lane-info     # 다 쓴 로컬 브랜치 삭제 (squash 병합이라 -d 대신 -D)
+```
+
+병합한 브랜치에 이어서 커밋하지 않습니다. 추가 작업은 최신 main 에서 새 브랜치를 만듭니다.
+
+다음 작업은 다시 1단계(이슈)부터 시작합니다.
+
+### main 의 새 내용 받기와 충돌 해결
+
+작업이 하루를 넘기면 매일 main 을 내 브랜치에 받아 둡니다. 늦게 받을수록 충돌이 커집니다.
+
+```bash
+git switch camera/lane-info     # 내 브랜치에서
+git pull origin main
+```
+
+`CONFLICT (content): Merge conflict in <파일>` 이 나오면:
+
+1. `git status` 에서 `both modified` 로 표시된 파일을 엽니다.
+2. `<<<<<<<`, `=======`, `>>>>>>>` 로 표시된 부분에서 남길 내용을 골라 정리하고, 표시 줄 세 개는 지웁니다. (VS Code 는 **Accept Current / Incoming / Both** 버튼으로 고를 수 있습니다.)
+3. 컨테이너에서 `./mad test` 로 확인한 뒤 PC 터미널에서:
+   ```bash
+   git add <고친 파일>
+   git commit                  # 메시지는 자동으로 채워진다. 저장하고 닫기
+   git push
+   ```
+4. 다른 팀 파일과 충돌했으면 그 팀에 물어보고 고칩니다. 되돌리고 싶으면 `git merge --abort` 로 받기 전으로 돌아갑니다.
+
+### 그 밖의 규칙
+
 - `main` 에는 PR 로만 병합합니다. CI(**빌드·테스트**)가 통과해야 병합할 수 있습니다. 다른 팀원 리뷰는 필수가 아닙니다.
-- 작업이 하루를 넘기면 매일 main 을 받아 둡니다: `git pull origin main`
 - 다른 팀에 보내는 토픽·메시지가 생기거나 바뀌면 PR 에 적습니다. 팀 간 메시지는 [docs/INTERFACES.md](docs/INTERFACES.md), 융합·통합 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
+- 다른 팀 폴더와 공용 영역(`src/interfaces`, `src/bringup`, `docker/`, `.github/`, `mad`)은 그 팀·담당자와 이야기한 뒤 고칩니다.
 - 버전 표시가 필요하면 사람이 태그를 답니다: `git tag v0.1.0 && git push origin v0.1.0`
 
 ---
@@ -173,6 +299,34 @@ CLAUDE.md                AI 코딩 도구 지침
 
 의존성을 추가할 때는 apt·ROS 패키지는 그 패키지의 `package.xml`, pip 패키지는 `requirements.txt` 에 `이름==버전` 으로 적습니다. main 에 병합되면 새 이미지가 만들어지고 다음 `./mad dev` 때 자동으로 받습니다.
 
+```xml
+<!-- 예: src/camera/camera_lane/package.xml -->
+<depend>cv_bridge</depend>          <!-- ROS 패키지: ros-humble- 를 뺀 이름 -->
+<exec_depend>python3-opencv</exec_depend>  <!-- apt 패키지: rosdep 이름 -->
+```
+
+```text
+# 예: requirements.txt
+numpy==1.26.4
+```
+
+- `apt install`, `pip install` 을 직접 실행해서 내 컨테이너에서만 되게 하고 끝내지 않습니다. 컨테이너를 다시 열면 사라지고, CI 와 Orin 에서는 실패합니다. 시험 삼아 설치했다면 위 파일에도 꼭 적습니다.
+- 병합 전 내 PR 에서 시험할 때는 컨테이너 안에서 `rosdep install --from-paths src --ignore-src -y` 와 `pip install -r requirements.txt` 로 설치합니다.
+
+### 아두이노 (`firmware/arduino`)
+
+스케치는 `firmware/arduino/<이름>/<이름>.ino` 에 두고, 같은 폴더의 `sketch.yaml` 에 보드와 버전을 고정합니다. 새 스케치를 만들 때는 `motor_controller/sketch.yaml` 을 복사합니다. `sketch.yaml` 이 없으면 CI 가 컴파일하지 않습니다. 개발 컨테이너에는 `arduino-cli` 가 들어 있습니다.
+
+```bash
+# 컨테이너 터미널에서
+arduino-cli compile firmware/arduino/motor_controller                    # 컴파일 (CI 와 같은 검사)
+arduino-cli board list                                                   # 보드를 꽂고 포트 확인 (예: /dev/ttyACM0)
+arduino-cli upload -p /dev/ttyACM0 firmware/arduino/motor_controller     # 보드에 올리기
+arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시리얼 출력 보기 (속도는 스케치에 맞춘다)
+```
+
+라이브러리가 필요하면 `sketch.yaml` 의 `libraries` 에 `- 이름 (버전)` 으로 추가합니다.
+
 ## 5. 문제가 생기면
 
 | 증상 | 해결 |
@@ -182,3 +336,11 @@ CLAUDE.md                AI 코딩 도구 지침
 | 다른 사람 토픽이 보임 | `echo $ROS_DOMAIN_ID` 를 확인하고 내 번호로 바꾼 뒤 컨테이너를 다시 연다 |
 | rviz2 화면이 안 뜸 (우분투) | 내 PC 터미널에서 `xhost +local:` 후 `./mad dev` |
 | 이상하게 빌드가 꼬임 | 컨테이너 안에서 `rm -rf build install log` 후 `./mad build` |
+| `git push` 가 `Permission denied (publickey)` | SSH 키를 GitHub 에 등록했는지 확인하고 `ssh -T git@github.com` 으로 시험 (2장) |
+| `git push` 가 `Permission to MAD2027/MAD2027.git denied` / `Repository not found` | 저장소 초대를 받고 수락했는지 확인 |
+| `git push` 가 `rejected ... protected branch` | `main` 에서 push 한 것. `git switch -c 팀/짧은설명` 으로 브랜치를 만들어 그 브랜치로 push |
+| `git pull` 이 `divergent branches` 오류 | `git config --global pull.rebase false` 후 다시 `git pull` |
+| `git switch` 가 `Your local changes ... would be overwritten` | 고친 파일을 먼저 커밋하거나 `git stash` 로 치운 뒤 다시 (나중에 `git stash pop` 으로 꺼냄) |
+| `ros2 run` 이 `Package '...' not found` | 컨테이너 안에서 `./mad build <패키지>` 후 새 터미널을 열거나 `source install/setup.bash` |
+| 아두이노 업로드가 `Permission denied: /dev/ttyACM0` / 포트가 안 보임 | 보드를 다시 꽂고 `arduino-cli board list`. 그래도 없으면 컨테이너를 나갔다가 `./mad dev` 로 다시 들어간다 |
+| PR 의 **빌드·테스트** 가 ❌ | **Details** 에서 실패한 단계를 확인하고 고쳐서 같은 브랜치에 push (3장 5단계) |
