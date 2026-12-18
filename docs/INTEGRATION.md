@@ -54,9 +54,11 @@ inputs:
 | 전체 | `./mad run` | `TEAM_LAUNCHES` 전체 |
 | 제어만 (1/5 카) | `./mad run system only:=control` | 제어 노드 + 상태 감시 + TF. 바퀴를 띄우고 시험 (`src/control/README.md`) |
 | 금색차 | 위 명령 뒤에 `vehicle:=xe26` | 금색차 장착 위치 (`static_tf/xe26.yaml`). 기본은 1/5 스케일카 `scale5` |
+| 시뮬레이터 입력 | 위 명령 뒤에 `source:=sim` (차량 거동도 시뮬레이터) / `source:=hil` (액추에이터는 실물) | `mad_sim` 이 실차 드라이버와 같은 토픽으로 발행. 팀 런치는 `source` 가 `real` 이 아니면 자기 드라이버를 띄우지 않는다 |
 | 뷰어로 보기 | 위 명령 뒤에 `viewer:=true` | 차량 모델(`vehicle/<차량>.yaml` 의 차체 상자) + 뷰어 연결(`foxglove_bridge`, 포트 8765) |
 
 - `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다.
+- 팀 런치는 `use_sim_time`, `vehicle`, `source` 인자를 받습니다. 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
 - `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.
 - **rosbag 재생(`use_sim_time:=true`) 때는 제어를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
 - 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다.

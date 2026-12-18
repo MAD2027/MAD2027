@@ -16,6 +16,7 @@
 | `/ego_state` | `mad_interfaces/EgoState` | GPS | 융합, 제어, 앱 | 20Hz | 초안 |
 | `/fusion/behavior_state` | `mad_interfaces/BehaviorState` | 융합(판단) | 제어, 앱 | 상태 바뀔 때 + 주기 발행 | 초안 |
 | `/control/debug` | `mad_interfaces/ControlDebug` | 제어 | 앱, 비교 도구 | 제어 주기 | 초안 |
+| `/control/cmd` | `ackermann_msgs/AckermannDriveStamped` | 제어(제어기) | `control_driver`(실차·1/5카), `mad_sim`(source:=sim) | 10Hz 이상 (0.3 s 넘게 끊기면 정지) | 사용 중 |
 
 - "초안" 메시지는 41번 계획서(인지·판단·제어 통합 검증 시스템) 2.1절의 주요 필드로 만든 첫 정의다. 토픽 이름과 주기도 초안이다. 각 팀이 실제로 발행을 시작하기 전까지는 아래 절차 없이 필드를 고쳐도 되고, 발행을 시작하면 "사용 중" 으로 바꾸고 아래 절차를 따른다.
 - 앱과 비교 도구는 이 표의 메시지만 읽는다. 팀 내부 토픽이 바뀌어도 이 메시지가 유지되면 앱과 비교 도구를 고치지 않는다.

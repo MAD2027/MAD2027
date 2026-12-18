@@ -3,12 +3,18 @@
 <package format="3">
   <name>mad_sim</name>
   <version>0.1.0</version>
-  <description>시뮬레이터 연동 (빈 패키지, 시뮬레이터가 정해지면 채운다)</description>
+  <description>시뮬레이터(CarMaker) 연동: 실차 센서 드라이버와 같은 토픽으로 발행 (41번 계획서 5장, 7장)</description>
   <maintainer email="maintainers@example.com">maintainers</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>mad_interfaces</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
 
   <export>
     <build_type>ament_python</build_type>

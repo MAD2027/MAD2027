@@ -64,6 +64,7 @@ def test_system_launch_with_static_tf(monkeypatch, tmp_path):
         "use_sim_time",
         "vehicle",
         "only",
+        "source",
         "viewer",
         "viewer_port",
     ]
@@ -130,7 +131,7 @@ def generate_launch_description():
 """
 
 
-def included_packages(actions, packages=("mad_fusion", "control_driver")) -> dict[str, dict[str, str]]:
+def included_packages(actions, packages=("mad_fusion", "control_driver", "mad_sim")) -> dict[str, dict[str, str]]:
     """IncludeLaunchDescription → {패키지: 넘긴 런치 인자}. 경로 안의 패키지 폴더 이름으로 구분한다."""
     from launch import LaunchContext
     from launch.actions import IncludeLaunchDescription
@@ -178,7 +179,7 @@ def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
     module = load_launch(monkeypatch, share, installed)
 
     included = included_packages(expand(module, vehicle="xe26")[1])
-    assert included["control_driver"] == {"use_sim_time": "false", "vehicle": "xe26"}
+    assert included["control_driver"] == {"use_sim_time": "false", "vehicle": "xe26", "source": "real"}
     assert included["mad_fusion"]["vehicle"] == "xe26"
 
     included = included_packages(expand(module, use_sim_time="true")[1])
@@ -195,3 +196,35 @@ def test_viewer_adds_model_and_bridge(monkeypatch, tmp_path):
 
     assert executables() == ["system_monitor"]  # 기본은 뷰어 없음
     assert executables(viewer="true", vehicle="xe26") == ["system_monitor", "robot_state_publisher", "foxglove_bridge"]
+
+
+def test_source_sim_and_hil(monkeypatch, tmp_path):
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    installed = {}
+    for package, launch_file in [("mad_fusion", "fusion.launch.py"), ("control_driver", "control.launch.py"), ("mad_sim", "sim.launch.py")]:
+        pkg_share = tmp_path / package
+        (pkg_share / "launch").mkdir(parents=True)
+        (pkg_share / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
+        installed[package] = str(pkg_share)
+    module = load_launch(monkeypatch, share, installed)
+
+    real = included_packages(expand(module)[1])
+    assert "mad_sim" not in real and real["mad_fusion"]["source"] == "real"
+
+    sim = included_packages(expand(module, source="sim")[1])
+    assert sim["mad_sim"]["mode"] == "sim"
+    assert "control_driver" not in sim  # 차량 거동도 시뮬레이터
+    assert sim["mad_fusion"]["source"] == "sim"
+
+    hil = included_packages(expand(module, source="hil")[1])
+    assert hil["mad_sim"]["mode"] == "hil"
+    assert "control_driver" in hil  # 액추에이터는 실물
+
+    with pytest.raises(ValueError, match="real, sim, hil"):
+        expand(module, source="carmaker")
+
+
+def test_source_sim_needs_mad_sim(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
+    with pytest.raises(ValueError, match="mad_sim"):
+        expand(module, source="sim")
