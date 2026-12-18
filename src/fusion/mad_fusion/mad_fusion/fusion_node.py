@@ -10,6 +10,7 @@ import os
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from rosidl_runtime_py.utilities import get_message
 
 from mad_fusion.inputs import InputTracker, load_inputs
@@ -29,8 +30,9 @@ class FusionNode(Node):
         self.tracker = InputTracker(inputs)
         for item in inputs:
             msg_type = get_message(item.type)
-            self.create_subscription(msg_type, item.topic, self._on_input(item.name), 10)
-            self.get_logger().info(f"입력 구독: {item.name} ({item.team}) {item.topic} [{item.type}]")
+            qos = qos_profile_sensor_data if item.qos == "sensor_data" else 10
+            self.create_subscription(msg_type, item.topic, self._on_input(item.name), qos)
+            self.get_logger().info(f"입력 구독: {item.name} ({item.team}) {item.topic} [{item.type}, {item.qos}]")
         if not inputs:
             self.get_logger().warn("융합 입력이 없습니다. config/fusion_inputs.yaml 에 센서 팀 출력을 추가하세요.")
 

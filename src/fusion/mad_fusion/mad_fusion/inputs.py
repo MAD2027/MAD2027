@@ -11,6 +11,9 @@ import yaml
 REQUIRED_KEYS = ("name", "team", "topic", "type")
 # ROS2 메시지 타입 표기: <패키지>/msg/<메시지> (예: sensor_msgs/msg/NavSatFix)
 TYPE_RE = re.compile(r"^[a-z][a-z0-9_]*/msg/[A-Z][A-Za-z0-9]*$")
+# 구독 QoS: reliable(기본, 팀 노드) / sensor_data(BEST_EFFORT, 센서 드라이버. 예: Ouster use_system_default_qos=false)
+# 발행 쪽이 BEST_EFFORT 인데 reliable 로 구독하면 메시지가 하나도 오지 않는다.
+QOS_CHOICES = ("reliable", "sensor_data")
 
 
 @dataclass
@@ -21,6 +24,7 @@ class FusionInput:
     type: str
     timeout_sec: float = 0.5
     required: bool = True
+    qos: str = "reliable"
     last_time: float | None = None
     last_msg: Any = field(default=None, repr=False)
 
@@ -40,6 +44,9 @@ def load_inputs(path: str) -> list[FusionInput]:
             raise ValueError(f"inputs[{i}].type '{item['type']}' 형식 오류 - 예: sensor_msgs/msg/NavSatFix")
         if not str(item["topic"]).startswith("/"):
             raise ValueError(f"inputs[{i}].topic '{item['topic']}' 은 / 로 시작하는 절대 이름이어야 합니다")
+        qos = str(item.get("qos", "reliable"))
+        if qos not in QOS_CHOICES:
+            raise ValueError(f"inputs[{i}].qos '{qos}' 는 {QOS_CHOICES} 중 하나여야 합니다")
         names.add(item["name"])
         inputs.append(
             FusionInput(
@@ -49,6 +56,7 @@ def load_inputs(path: str) -> list[FusionInput]:
                 type=item["type"],
                 timeout_sec=float(item.get("timeout_sec", 0.5)),
                 required=bool(item.get("required", True)),
+                qos=qos,
             )
         )
     return inputs

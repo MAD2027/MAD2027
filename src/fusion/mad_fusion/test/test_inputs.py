@@ -8,7 +8,7 @@ CONFIG = """
 inputs:
   - {name: lane, team: camera, topic: /lane, type: std_msgs/msg/String, timeout_sec: 0.2}
   - {name: gps, team: gps, topic: /gps/fix, type: sensor_msgs/msg/NavSatFix, timeout_sec: 0.5}
-  - {name: debug, team: lidar, topic: /dbg, type: std_msgs/msg/String, required: false}
+  - {name: debug, team: lidar, topic: /dbg, type: std_msgs/msg/String, required: false, qos: sensor_data}
 """
 
 
@@ -22,6 +22,7 @@ def test_load_inputs(tmp_path):
     inputs = load_inputs(write(tmp_path, CONFIG))
     assert [i.name for i in inputs] == ["lane", "gps", "debug"]
     assert inputs[2].required is False and inputs[2].timeout_sec == 0.5
+    assert [i.qos for i in inputs] == ["reliable", "reliable", "sensor_data"]
 
 
 def test_default_config_is_empty_list(tmp_path):
@@ -39,6 +40,7 @@ def test_missing_key_rejected(tmp_path):
         "{name: lane, team: camera, topic: /lane, type: LaneInfo}",  # 패키지/msg 누락
         "{name: lane, team: camera, topic: /lane, type: mad_interfaces/LaneInfo}",
         "{name: lane, team: camera, topic: lane, type: std_msgs/msg/String}",  # 상대 토픽
+        "{name: lane, team: camera, topic: /lane, type: std_msgs/msg/String, qos: best_effort}",  # 모르는 QoS
     ],
 )
 def test_malformed_type_or_topic_rejected(tmp_path, item):
