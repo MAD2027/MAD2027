@@ -1,3 +1,6 @@
 system_monitor:
   ros__parameters:
     timeout_sec: 2.0
+    # 연산 장치 상태 (41번 계획서 8.1·8.3절). 녹화 폴더는 MAD_BAG_DIR (없으면 bags/)
+    min_free_gb: 100.0     # 녹화 폴더 남은 용량이 이보다 적으면 WARN
+    temp_warn_c: 85.0      # 가장 뜨거운 온도 센서가 이 이상이면 WARN

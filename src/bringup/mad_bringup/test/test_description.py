@@ -16,7 +16,7 @@ def test_urdf_is_valid_xml(name):
     assert root.tag == "robot" and root.get("name") == name
     assert {link.get("name") for link in root.iter("link")} == {"base_link", BODY_LINK}
     box = root.find(f"./link[@name='{BODY_LINK}']/visual/geometry/box")
-    length, width, height = (float(v) for v in box.get("size").split())
+    length, _width, height = (float(v) for v in box.get("size").split())
     assert length == pytest.approx(vehicle.body["length"], abs=1e-3)
     origin = root.find(f"./link[@name='{BODY_LINK}']/visual/origin")
     x, _, z = (float(v) for v in origin.get("xyz").split())

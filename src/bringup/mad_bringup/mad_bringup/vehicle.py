@@ -36,7 +36,7 @@ def vehicle_dir() -> str:
         from ament_index_python.packages import get_package_share_directory
 
         return os.path.join(get_package_share_directory("mad_bringup"), "config", "vehicle")
-    except Exception:  # ROS 없이 (단위 테스트, 스크립트)
+    except (ImportError, LookupError):  # ROS 없이 (단위 테스트, 스크립트)
         return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "vehicle")
 
 
