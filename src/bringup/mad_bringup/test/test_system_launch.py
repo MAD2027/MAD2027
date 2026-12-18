@@ -113,20 +113,34 @@ def test_shipped_static_tf_loads(monkeypatch, tmp_path, vehicle):
     expand(module, vehicle=vehicle)
 
 
+EMPTY_LAUNCH = """from launch import LaunchDescription
+
+
+def generate_launch_description():
+    return LaunchDescription([])
+"""
+
+
 def included_packages(actions, packages=("mad_fusion", "control_driver")) -> dict[str, dict[str, str]]:
     """IncludeLaunchDescription → {패키지: 넘긴 런치 인자}. 경로 안의 패키지 폴더 이름으로 구분한다."""
     from launch import LaunchContext
     from launch.actions import IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
 
     context = LaunchContext()
+    context.launch_configurations.update({"use_sim_time": "false"})
+
+    def text(value) -> str:
+        return perform_substitutions(context, normalize_to_list_of_substitutions(value))
+
     result = {}
     for a in actions:
         if isinstance(a, IncludeLaunchDescription):
-            location = str(a.launch_description_source.location)
+            source = a.launch_description_source
+            source.get_launch_description(context)  # 불러와야 location 이 실제 경로로 펼쳐진다
+            location = source.location
             package = next(p for p in packages if f"/{p}/launch/" in location)
-            result[package] = {
-                "".join(s.perform(context) for s in k): "".join(s.perform(context) for s in v) for k, v in a.launch_arguments
-            }
+            result[package] = {text(k): text(v) for k, v in a.launch_arguments}
     return result
 
 
@@ -150,7 +164,7 @@ def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
     for _, package, launch_file in [("fusion", "mad_fusion", "fusion.launch.py"), ("control", "control_driver", "control.launch.py")]:
         pkg_share = tmp_path / package
         (pkg_share / "launch").mkdir(parents=True)
-        (pkg_share / "launch" / launch_file).write_text("", encoding="utf-8")
+        (pkg_share / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
         installed[package] = str(pkg_share)
     module = load_launch(monkeypatch, share, installed)
 
