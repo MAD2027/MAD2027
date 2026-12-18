@@ -20,6 +20,7 @@ usage() {
                           예) ./mad run   ./mad run system use_sim_time:=true
   ./mad record [이름]     공통 토픽을 bags/<날짜_시각>_<이름> 에 mcap 으로 녹화
                           이름은 장소_코스_속도_파라미터버전 (예: school_loop_20kmh_v3)
+                          --raw 를 붙이면 원본 영상·점군도 녹화 (학습 데이터용, 필요한 구간만)
   ./mad check [옵션]      런치 전 하드웨어 점검 (센서 고정 이름, GPS RTK 상태, IMU, 카메라, 라이다)
                           예) ./mad check --quick   ./mad check --require gps,imu
   ./mad devices [옵션]    센서 장치 설정 설치 (고정 이름, 수신 버퍼, 권한). 처음 한 번, 내 PC 터미널·Orin
@@ -167,30 +168,25 @@ cmd_run() {
   exec ros2 launch mad_bringup "$name.launch.py" "$@"
 }
 
-# 공통 토픽 (docs/INTERFACES.md 의 표와 같게 유지)
-COMMON_TOPICS=(/tf /tf_static /system/status
-  /camera/lane_info /camera/traffic_light /lidar/obstacles
-  /gps/quality /ego_state /fusion/behavior_state /control/debug)
-
 cmd_record() {
   need_ros record
+  # --raw: 원본 영상·점군도 녹화 (학습 데이터용, 필요한 구간만. 41번 계획서 8.3절 3번)
+  local raw=() name=drive a
+  for a in "$@"; do
+    case "$a" in
+      --raw) raw=(--raw) ;;
+      -*) echo "❌ 모르는 옵션: $a (쓸 수 있는 것: --raw)" >&2; exit 1 ;;
+      *) name=$a ;;
+    esac
+  done
   # 파일 이름: 날짜_시각_이름. 이름은 장소_코스_속도_파라미터버전 으로 적는다 (예: school_loop_20kmh_v3)
   # 저장 위치: MAD_BAG_DIR (기본 bags/). Orin 은 NVMe 의 폴더로 지정한다
   local dir=${MAD_BAG_DIR:-bags}
   local out
-  out=$dir/$(date +%Y%m%d_%H%M%S)_${1:-drive}
-  # 녹화 토픽: 공통 토픽 + 융합 입력 목록 + EXTRA_TOPICS(공백 구분)
+  out=$dir/$(date +%Y%m%d_%H%M%S)_$name
+  # 녹화 토픽: mad_bringup/config/record_topics.yaml + 융합 입력 + EXTRA_TOPICS(공백 구분)
   local topics
-  mapfile -t topics < <(python3 - <<'PY'
-import yaml
-data = yaml.safe_load(open("src/fusion/mad_fusion/config/fusion_inputs.yaml", encoding="utf-8")) or {}
-for item in data.get("inputs") or []:
-    print(item["topic"])
-PY
-  )
-  local extra
-  read -ra extra <<< "${EXTRA_TOPICS:-}"
-  mapfile -t topics < <(printf '%s\n' "${COMMON_TOPICS[@]}" "${topics[@]}" "${extra[@]}" | awk 'NF && !seen[$0]++')
+  mapfile -t topics < <(python3 src/bringup/mad_bringup/mad_bringup/record_topics.py "${raw[@]}")
   mkdir -p "$dir"
   # 남은 용량이 100GB 아래면 경고 (41번 계획서 8.3절)
   local free_gb

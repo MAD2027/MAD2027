@@ -35,7 +35,7 @@
 `./mad record <이름>` 으로 녹화합니다 (자세한 사용법은 [INTEGRATION.md](INTEGRATION.md) 2단계).
 
 - 이름: `장소_코스_속도_파라미터버전` (예: `school_loop_20kmh_v3`). 날짜·시각은 자동으로 앞에 붙는다 → `bags/20270301_101500_school_loop_20kmh_v3/`
-- 녹화 토픽: [INTERFACES.md](INTERFACES.md) 표의 공통 토픽 + `fusion_inputs.yaml` 의 입력. 원본 영상은 넣지 않는다.
+- 녹화 토픽: `src/bringup/mad_bringup/config/record_topics.yaml`(공통 토픽 + 압축 영상·라이다 원시 패킷) + `fusion_inputs.yaml` 의 입력. 원본 영상·점군은 `--raw` 를 붙였을 때만 넣는다 (학습 데이터용 구간만).
 - Orin 에서는 `MAD_BAG_DIR` 을 NVMe 폴더로 지정한다. `system_monitor` 가 그 폴더의 남은 용량을 `/system/status` 로 알리고, 100 GB 아래면 경고한다.
 - 시험이 끝나면 녹화 파일과 주행 기록(아래 양식)을 팀 공유 드라이브로 옮기고 Orin 에서 지운다. git 에는 올리지 않는다.
 

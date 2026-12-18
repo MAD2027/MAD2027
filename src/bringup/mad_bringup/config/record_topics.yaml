@@ -1,0 +1,35 @@
+# ./mad record 가 녹화하는 토픽 (41번 계획서 8.2·8.3절). docs/INTERFACES.md 의 표와 같게 유지한다.
+# 녹화 목록 = common + drivers + fusion_inputs.yaml 의 입력 + EXTRA_TOPICS (+ ./mad record --raw 면 raw)
+# 아직 발행하는 노드가 없는 토픽은 녹화되지 않을 뿐 오류가 아니다 (발행이 시작되면 자동으로 잡힌다).
+
+# 팀 간 공통 토픽 (docs/INTERFACES.md)
+common:
+  - /tf
+  - /tf_static
+  - /system/status
+  - /robot_description
+  - /camera/lane_info
+  - /camera/traffic_light
+  - /lidar/obstacles
+  - /gps/quality
+  - /ego_state
+  - /fusion/behavior_state
+  - /control/cmd
+  - /control/debug
+
+# 센서 드라이버 출력 중 상시 녹화할 것: 압축 영상과 라이다 원시 패킷 (1시간 약 20~65 GB)
+# 라이다 원시 패킷은 재생할 때 ouster_ros 로 점군을 다시 만든다 (metadata 필요)
+drivers:
+  - /gps/fix
+  - /gps/vel
+  - /imu/data
+  - /camera/image_raw/compressed
+  - /camera/camera_info
+  - /ouster/lidar_packets
+  - /ouster/imu_packets
+  - /ouster/metadata
+
+# 원본 (./mad record --raw 일 때만). 학습 데이터용 영상은 필요한 구간만 따로 녹화한다 (1시간 수백 GB)
+raw:
+  - /camera/image_raw
+  - /ouster/points

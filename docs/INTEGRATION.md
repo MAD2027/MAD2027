@@ -98,8 +98,8 @@ inputs:
 
 녹화 규칙 (41번 계획서 8.3절):
 - 이름은 `장소_코스_속도_파라미터버전` 으로 적는다. 날짜·시각은 자동으로 앞에 붙는다.
-- 녹화 토픽은 `docs/INTERFACES.md` 표의 공통 토픽 + `fusion_inputs.yaml` 의 입력이다. 더 넣으려면 `EXTRA_TOPICS="/camera/image_compressed" ./mad record 이름`.
-- 상시 녹화에는 압축 영상과 라이다 원시 패킷만 넣는다. 학습용 원본 영상은 필요한 구간만 따로 녹화한다.
+- 녹화 토픽은 `src/bringup/mad_bringup/config/record_topics.yaml`(공통 토픽 + 드라이버 출력) + `fusion_inputs.yaml` 의 입력이다. 더 넣으려면 `EXTRA_TOPICS="/my/topic" ./mad record 이름`.
+- 상시 녹화에는 압축 영상(`/camera/image_raw/compressed`)과 라이다 원시 패킷(`/ouster/lidar_packets`)만 넣는다. 학습용 원본 영상·점군은 필요한 구간만 `./mad record 이름 --raw` 로 따로 녹화한다.
 - Orin 에서는 녹화 파일을 eMMC 가 아니라 NVMe 에 둔다: `export MAD_BAG_DIR=<NVMe 폴더>` (~/.bashrc 에 넣어 두면 편하다).
 - 남은 용량이 100GB 아래면 `./mad record` 가 경고한다. 시험이 끝나면 녹화 파일을 팀 공유 드라이브로 옮기고 Orin 에서 지운다. git 에는 올리지 않는다.
 - 녹화마다 주행 기록을 남기고, 지표는 `ros2 run mad_metrics mad_metrics <녹화>` 로 계산한다 ([DATA_RULES.md](DATA_RULES.md)).
