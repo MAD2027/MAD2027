@@ -12,9 +12,11 @@ ROS 2 Humble(Ubuntu 22.04) + Python/C++ + 아두이노 자율주행 프로젝트
 ./mad test [패키지]     빌드 후 테스트, 결과 요약
 ./mad run [이름]        실행. 기본은 전체 시스템 (mad_bringup/launch/<이름>.launch.py)
 ./mad record [이름]     공통 토픽을 bags/ 에 mcap 으로 녹화
+./mad check             런치 전 하드웨어 점검 (센서 연결, GPS RTK 상태 등)
+./mad devices           센서 장치 설정 설치 (처음 한 번)
 ```
 
-`dev` 는 내 PC 터미널에서, 나머지는 컨테이너 안이나 Orin 에서 실행합니다. 잘못된 곳에서 실행하면 어디서 하라고 알려 줍니다.
+`dev`·`devices` 는 내 PC 터미널(또는 Orin)에서, `check` 는 어디서나, 나머지는 컨테이너 안이나 Orin 에서 실행합니다. 잘못된 곳에서 실행하면 어디서 하라고 알려 줍니다.
 
 ---
 
@@ -61,6 +63,22 @@ cd ~/mad2027
 ```
 
 설치 후에는 노트북의 컨테이너 안과 똑같이 `./mad build`, `./mad run` 을 씁니다.
+
+### 센서 장치 설정 (센서를 꽂을 컴퓨터만, 처음 한 번)
+
+Orin, 그리고 센서를 직접 꽂아 시험할 우분투 노트북에서 **내 PC 터미널**(컨테이너 밖)로 실행합니다.
+
+```bash
+./mad devices                      # 라이다를 꽂지 않는 컴퓨터
+./mad devices --lidar-iface eno1   # 라이다(Ouster) 유선 LAN 고정 IP 도 설정. LAN 이름은 ip -br link 로 확인
+```
+
+- USB 센서에 고정 이름을 붙입니다: `/dev/gps`(u-blox), `/dev/imu`(iAHRS), `/dev/camera`(See3CAM_CU31). `/dev/ttyACM0` 같은 번호는 꽂는 순서에 따라 바뀌므로 코드·설정에는 고정 이름을 씁니다. 규칙 파일: `orin/devices/99-mad-sensors.rules`
+- 카메라 원본 영상(한 장 4 MB)이 유실되지 않도록 수신 버퍼를 늘립니다 (`orin/devices/60-mad-dds.conf`).
+- 장치 권한 그룹(dialout, video)에 넣습니다. 로그아웃 후 다시 로그인해야 적용됩니다.
+- 라이다: 센서 192.168.6.11, PC 192.168.6.100/24 (2026 라이다 백서).
+- 다른 센서를 쓰면 `lsusb` 로 VID:PID 를 확인해 규칙 파일에 한 줄 추가하는 PR 을 올립니다.
+- 컨테이너는 내 PC 의 `/dev` 를 그대로 쓰므로 컨테이너 안에서는 따로 설정하지 않습니다. 윈도우(WSL2)는 USB 장치를 usbipd 로 연결해야 하고 고정 이름이 만들어지지 않을 수 있습니다.
 
 ---
 
@@ -195,6 +213,7 @@ cd /ws
 
 - 실패하면 `❌` 위에 출력된 내용을 읽습니다. 자세한 기록은 `log/latest_test` 에 있습니다.
 - 새로 만든 노드를 직접 돌려 보려면 `ros2 run camera_lane <노드이름>`, 다른 터미널에서 `ros2 topic list`, `ros2 topic echo <토픽>` 으로 확인합니다.
+- 센서를 꽂아 시험할 때는 먼저 `./mad check` 로 연결을 확인하고 런치를 띄웁니다. 특정 팀 것만 띄우려면 `./mad run system only:=gps` (자세히는 [docs/INTEGRATION.md](docs/INTEGRATION.md) "필요한 것만 실행하기").
 - 전체 시스템에 넣을 준비가 되면 `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 내 런치를 한 줄 추가하는 PR 을 따로 올립니다. 자세한 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
 - 테스트를 지우거나 건너뛰게 만들어서 통과시키지 않습니다.
 

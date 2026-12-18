@@ -16,6 +16,8 @@
 ./mad test [패키지]     # 빌드 후 테스트, 결과 요약
 ./mad run [이름]        # mad_bringup/launch/<이름>.launch.py 실행 (기본 system)
 ./mad record [이름]     # 공통 토픽을 bags/ 에 mcap 으로 녹화
+./mad check             # 어디서나: 런치 전 하드웨어 점검 (ROS 불필요)
+./mad devices           # 내 PC 터미널·Orin: 센서 udev 고정 이름, 수신 버퍼, 권한 설치
 ```
 - 빌드·테스트는 컨테이너 안이나 Orin 에서만 된다. 컨테이너 밖이면 사용자에게 `./mad dev` 로 들어가라고 알린다.
 - 빌드·테스트를 실행할 수 없는 환경(클라우드 에이전트 등)이면 PR 의 "테스트 방법"에 실행하지 못했다고 적는다.
@@ -28,6 +30,7 @@
 5. 비밀값(API 키, 토큰, 비밀번호)을 코드·설정·로그·커밋에 쓰지 않는다. 환경 변수나 GitHub Secrets 로 받는다.
 6. 하드코딩 대신 ROS 파라미터(`declare_parameter`)와 `config/*.yaml` 을 쓴다. 각 노드는 `/system/status` 에 `mad_interfaces/NodeStatus` 를 1Hz 이상 발행한다.
 7. 좌표계와 시간: TF 는 `map` → `odom` → `base_link` → 센서(`camera_link`, `gps_link`, `lidar_link`, `imu_link`). 단위는 SI(m, rad, s). `header.frame_id` 를 채우고 `header.stamp` 는 센서 측정 시각을 넣는다. bag 재생 때는 `use_sim_time:=true`.
+   `base_link` 는 뒷차축 좌우 중앙을 지면에 내린 점. 센서 장착 위치는 `src/bringup/mad_bringup/config/static_tf/<차량>.yaml`(`scale5`, `xe26`). USB 센서는 번호(`/dev/ttyACM0`) 대신 고정 이름(`/dev/gps`, `/dev/imu`, `/dev/camera`)을 쓴다.
 8. 테스트를 지우거나 건너뛰게 만들어서 통과시키지 않는다.
 9. 로그는 `self.get_logger()`, `print` 금지(스크립트 제외). 주석과 안내 문구는 한국어, 식별자는 영어.
 

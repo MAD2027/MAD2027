@@ -22,7 +22,8 @@ src/lidar  ─▶ 라이다 출력 ─┘
 |---|---|
 | 표준 메시지로 충분한 출력 (예: `/gps/fix` `sensor_msgs/NavSatFix`) | `docs/INTERFACES.md` 표에 추가, `fusion_inputs.yaml` 에 추가 |
 | 새 메시지가 필요한 출력 (예: 차선 정보, 장애물 목록) | `docs/INTERFACES.md` 의 절차대로 메시지 정의 → `fusion_inputs.yaml` 에 추가 |
-| 센서 장착 위치 | 실측해서 `src/bringup/mad_bringup/config/static_tf.yaml` 에 적기 (`base_link` → `camera_link` 등) |
+| 센서 장착 위치 | 실측해서 `src/bringup/mad_bringup/config/static_tf/<차량>.yaml` 에 적기 (`base_link` → `camera_link` 등). `base_link` = 뒷차축 좌우 중앙을 지면에 내린 점 |
+| 외부 드라이버 출력 (nmea, usb_cam, ouster 등 `/system/status` 를 내지 않는 노드) | `src/bringup/mad_bringup/config/watched_topics.yaml` 에 토픽과 기대 주기 추가 → `topic_monitor` 가 대신 보고 |
 
 `src/fusion/mad_fusion/config/fusion_inputs.yaml` 예:
 
@@ -34,9 +35,40 @@ inputs:
     type: mad_interfaces/msg/LaneInfo
     timeout_sec: 0.2     # 이보다 오래되면 끊김
     required: true       # 이 입력 없이는 융합하지 않음
+    qos: reliable        # 기본값. 센서 드라이버(BEST_EFFORT, 예: Ouster)를 직접 받으면 sensor_data
 ```
 
+발행 쪽이 BEST_EFFORT 인데 `reliable` 로 구독하면 메시지가 하나도 들어오지 않습니다. 드라이버 토픽은 `ros2 topic info -v <토픽>` 으로 QoS 를 확인합니다.
+
 입력을 추가하면 `fusion_node` 가 자동으로 구독하고, 끊긴 입력을 `/system/status` 로 경고합니다.
+
+## 필요한 것만 실행하기
+
+전체를 다 띄우지 않아도 됩니다. 시험하려는 것에 맞춰 고릅니다. 센서를 꽂아 시험할 때는 언제나 **장치를 모두 꽂고 → `./mad check` → 런치** 순서입니다 (런치 뒤에 꽂으면 노드끼리 포트를 다툴 수 있습니다).
+
+| 하고 싶은 것 | 명령 | 같이 뜨는 것 |
+|---|---|---|
+| 센서 하나만 (개발 중, 내 패키지) | `ros2 launch <내패키지> <내런치>.launch.py` | 내 런치에 있는 노드만 |
+| 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | GPS 팀 런치 + 상태 감시 + 센서 장착 위치 TF |
+| 센서 몇 개 + 융합 | `./mad run system only:=gps,lidar,fusion` | 고른 팀 런치 + 상태 감시 + TF |
+| 전체 | `./mad run` | `TEAM_LAUNCHES` 전체 |
+| 금색차 | 위 명령 뒤에 `vehicle:=xe26` | 금색차 장착 위치 (`static_tf/xe26.yaml`). 기본은 1/5 스케일카 `scale5` |
+
+- `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다.
+- 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다.
+- 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: `ros2 run nmea_navsat_driver nmea_serial_driver --ros-args -p port:=/dev/gps -p baud:=115200`). 그때는 TF·상태 감시가 없습니다.
+
+### 융합 시험
+
+`fusion_node` 는 `fusion_inputs.yaml` 의 `required: true` 입력이 모두 `timeout_sec` 안에 들어올 때만 `fuse()` 를 실행합니다. 빠진 입력은 `/system/status` 에 "입력 없음/지연" 으로 보고합니다.
+
+- **센서 일부만 있을 때**: 없는 센서의 입력을 `required: false` 로 바꾼 파일을 하나 만들어 그 파일로 띄웁니다. 저장소의 `fusion_inputs.yaml` 은 바꾸지 않습니다.
+  ```bash
+  ros2 launch mad_fusion fusion.launch.py   # 기본 입력 목록
+  ros2 run mad_fusion fusion_node --ros-args -p inputs_file:=/ws/my_inputs.yaml   # 내 입력 목록
+  ```
+- **센서 없이 (노트북)**: 차량에서 녹화한 bag 을 재생합니다 (아래 3단계). 센서 팀 노드는 띄우지 않고 융합만 띄웁니다: `./mad run system only:=fusion use_sim_time:=true`
+- **센서 팀 노드를 새로 고쳤을 때**: 원본 센서 토픽(`/ouster/points` 등)만 녹화한 bag 을 재생하고, 그 위에 센서 팀 노드와 융합을 같이 띄웁니다 (`only:=lidar,fusion`). bag 에 팀 노드 출력이 이미 들어 있으면 같은 토픽이 두 번 발행되므로, 재생할 때 `--topics` 로 원본 토픽만 고릅니다.
 
 ## 2단계. 차량에서 녹화 (Orin)
 
@@ -65,7 +97,7 @@ ros2 bag play bags/school_loop_... --clock --loop
 ## 4단계. 통합
 
 1. 각 팀은 자기 패키지에 `launch/<팀>.launch.py` 를 두고, `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 한 줄 추가하는 PR 을 올립니다.
-2. 센서 장착 위치(실측)를 `static_tf.yaml` 에 적습니다.
+2. 센서 장착 위치(실측)를 `static_tf/<차량>.yaml` 에 적습니다.
 3. Orin 에서 main 을 받아 `./mad build` → `./mad run` 으로 아래를 확인합니다.
 4. 확인한 버전에 태그를 답니다: `git tag v0.x.0 && git push origin v0.x.0`. 시연·대회에는 태그 버전을 씁니다.
 
@@ -73,6 +105,7 @@ ros2 bag play bags/school_loop_... --clock --loop
 - [ ] `./mad run` 으로 모든 팀 노드가 한 번에 뜬다
 - [ ] `system_monitor` 에 하트비트 끊김·ERROR 가 없다 (`ros2 topic echo /system/status`)
 - [ ] `fusion_node` 상태가 "모든 입력 수신 중" 이다
+- [ ] 센서를 모두 꽂고 `./mad check` 에 ❌ 가 없다 (GPS 는 RTK Fixed)
 - [ ] `ros2 run tf2_tools view_frames` 의 TF 가 `map → odom → base_link → 센서` 로 이어진다
 - [ ] 각 입력 토픽의 주기가 기대값과 맞다 (`ros2 topic hz <토픽>`)
 - [ ] 녹화 bag 재생으로 노트북에서도 융합 결과가 나온다
