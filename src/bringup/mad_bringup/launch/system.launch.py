@@ -9,6 +9,7 @@
   ros2 launch mad_bringup system.launch.py only:=gps           # GPS 팀 런치만 (+ 상태 감시, static TF)
   ros2 launch mad_bringup system.launch.py only:=gps,lidar,fusion
   ros2 launch mad_bringup system.launch.py use_sim_time:=true  # rosbag 재생 (ros2 bag play ... --clock)
+  ros2 launch mad_bringup system.launch.py viewer:=true        # + 뷰어 연결(foxglove_bridge, 포트 8765)과 차량 모델
 
 use_sim_time 과 vehicle 은 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
 rosbag 재생(use_sim_time:=true) 때는 차를 실제로 움직이는 런치(HARDWARE_TEAMS)를 띄우지 않는다.
@@ -31,8 +32,10 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from mad_bringup.description import vehicle_urdf
 from mad_bringup.static_tf import load_static_transforms
 from mad_bringup.topic_watch import load_watched
+from mad_bringup.vehicle import load_vehicle
 
 # (팀, 패키지 이름, launch 파일 이름). only:= 에는 팀 이름이나 패키지 이름을 쓴다.
 TEAM_LAUNCHES = [
@@ -62,6 +65,10 @@ def select_launches(only: set[str], sim_time: bool = False) -> list[tuple[str, s
     return [item for item in TEAM_LAUNCHES if item[0] in only or item[1] in only]
 
 
+def _true(text: str) -> bool:
+    return text.strip().lower() in ("true", "1", "yes")
+
+
 def _launch_setup(context, *args, **kwargs):
     share = get_package_share_directory("mad_bringup")
     config = os.path.join(share, "config", "system.yaml")
@@ -69,7 +76,7 @@ def _launch_setup(context, *args, **kwargs):
     sim_time = {"use_sim_time": use_sim_time}
     vehicle = LaunchConfiguration("vehicle").perform(context)
     only = parse_only(LaunchConfiguration("only").perform(context))
-    sim = use_sim_time.perform(context).strip().lower() in ("true", "1", "yes")
+    sim = _true(use_sim_time.perform(context))
 
     actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
@@ -102,6 +109,27 @@ def _launch_setup(context, *args, **kwargs):
             )
         )
 
+    # 뷰어 (41번 계획서 4.6절 0단계, 9.2절 1단계): 차량 모델(차량 제원 → URDF)과 foxglove_bridge.
+    # 노트북·태블릿의 Foxglove 계열 뷰어(Lichtblick 등)에서 ws://<이 PC 주소>:<viewer_port> 로 접속한다.
+    if _true(LaunchConfiguration("viewer").perform(context)):
+        spec = load_vehicle(vehicle, os.path.join(share, "config", "vehicle"))
+        actions.append(
+            Node(
+                package="robot_state_publisher",
+                executable="robot_state_publisher",
+                parameters=[{"robot_description": vehicle_urdf(spec)}, sim_time],
+            )
+        )
+        port = int(LaunchConfiguration("viewer_port").perform(context))
+        actions.append(
+            Node(
+                package="foxglove_bridge",
+                executable="foxglove_bridge",
+                parameters=[{"port": port}, sim_time],
+            )
+        )
+        actions.append(LogInfo(msg=f"[bringup] 뷰어: ws://<이 PC 주소>:{port} 로 접속"))
+
     if sim and not only:
         for team, package, _ in TEAM_LAUNCHES:
             if team in HARDWARE_TEAMS:
@@ -132,6 +160,10 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 "only", default_value="", description="이 팀만 실행 (쉼표 구분, 예: gps,lidar). 비우면 전체"
             ),
+            DeclareLaunchArgument(
+                "viewer", default_value="false", description="true 면 뷰어 연결(foxglove_bridge)과 차량 모델을 띄운다"
+            ),
+            DeclareLaunchArgument("viewer_port", default_value="8765", description="foxglove_bridge 포트"),
             OpaqueFunction(function=_launch_setup),
         ]
     )

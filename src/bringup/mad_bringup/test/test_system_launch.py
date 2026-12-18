@@ -33,6 +33,9 @@ def make_share(tmp_path: Path, static_tf: dict[str, str], watched: str = "topics
     (tmp_path / "config" / "watched_topics.yaml").write_text(watched, encoding="utf-8")
     for vehicle, text in static_tf.items():
         (tmp_path / "config" / "static_tf" / f"{vehicle}.yaml").write_text(text, encoding="utf-8")
+    (tmp_path / "config" / "vehicle").mkdir()
+    for spec in (PKG / "config" / "vehicle").glob("*.yaml"):
+        (tmp_path / "config" / "vehicle" / spec.name).write_text(spec.read_text(encoding="utf-8"), encoding="utf-8")
     return tmp_path
 
 
@@ -57,7 +60,13 @@ def test_system_launch_with_static_tf(monkeypatch, tmp_path):
     from launch_ros.actions import Node
 
     entities, actions = expand(module)
-    assert [a.name for a in entities if isinstance(a, DeclareLaunchArgument)] == ["use_sim_time", "vehicle", "only"]
+    assert [a.name for a in entities if isinstance(a, DeclareLaunchArgument)] == [
+        "use_sim_time",
+        "vehicle",
+        "only",
+        "viewer",
+        "viewer_port",
+    ]
     nodes = [a for a in actions if isinstance(a, Node)]
     assert [n.node_executable for n in nodes] == ["system_monitor", "static_transform_publisher"]
     # 요약 로그 1개 + TEAM_LAUNCHES 의 미설치 패키지는 오류 없이 건너뜀 로그
@@ -175,3 +184,14 @@ def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
     included = included_packages(expand(module, use_sim_time="true")[1])
     assert "control_driver" not in included and "mad_fusion" in included
     assert "control_driver" in included_packages(expand(module, use_sim_time="true", only="control,fusion")[1])
+
+
+def test_viewer_adds_model_and_bridge(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n", "xe26": "static_transforms: []\n"}))
+    from launch_ros.actions import Node
+
+    def executables(**configs):
+        return [a.node_executable for a in expand(module, **configs)[1] if isinstance(a, Node)]
+
+    assert executables() == ["system_monitor"]  # 기본은 뷰어 없음
+    assert executables(viewer="true", vehicle="xe26") == ["system_monitor", "robot_state_publisher", "foxglove_bridge"]
