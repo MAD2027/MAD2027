@@ -1,21 +1,30 @@
-# 센서 장착 위치 = base_link → 센서 프레임 static TF (CLAUDE.md 7번, docs/INTEGRATION.md 4단계).
-# 통합 작업자(이슈로 담당 지정)가 차량에서 실측해 채운다. 단위: xyz [m], rpy [rad]. 비어 있으면 static TF 를 발행하지 않는다.
-# system.launch.py 가 항목마다 tf2_ros static_transform_publisher 를 하나씩 띄운다.
-static_transforms: []
-# 예시 (실측값으로 바꿔서 주석 해제):
-#  - parent: base_link
-#    child: camera_link
-#    xyz: [0.30, 0.0, 0.50]
-#    rpy: [0.0, 0.0, 0.0]
-#  - parent: base_link
-#    child: lidar_link
-#    xyz: [0.20, 0.0, 0.70]
-#    rpy: [0.0, 0.0, 0.0]
+# xE26(금색차, KASA) 센서 장착 위치 = base_link → 센서 프레임 static TF (CLAUDE.md 7번).
+# ./mad run system vehicle:=xe26 일 때 쓴다. 단위: xyz [m], rpy [rad]. system.launch.py 가 항목마다
+# tf2_ros static_transform_publisher 를 하나씩 띄운다 (rpy 는 roll → pitch → yaw 고정축 순서).
+#
+# base_link: 뒷차축 좌우 중앙을 지면에 내린 점. x 앞 / y 왼쪽 / z 위.
+# 값의 출처: 2026 라이다·GPS·카메라 백서. 차체 제원은 추후 실측해 갱신한다 ([미실측] 항목은 주석 상태).
+static_transforms:
+  # 라이다 Ouster OS1-32: 뒷차축 바로 위, 지면→광학 원점(os_lidar) 1.25 m, 마운트 바닥(os_sensor)은 0.036 m 아래.
+  # lidar_link = os_sensor (드라이버 sensor_frame 을 lidar_link 로 맞춘다).
+  # 커넥터를 뒤로 빼서 센서 +X 가 차 뒤쪽 → yaw = π. 지그가 앞으로 약 2° 숙음 → pitch = -2°(-0.0349 rad).
+  # pitch 부호는 rviz 에서 먼 바닥이 수평으로 보이는지 확인한다 (백서 pitch_angle_deg 2.0 은 보정값).
+  - parent: base_link
+    child: lidar_link
+    xyz: [0.0, 0.0, 1.214]
+    rpy: [0.0, -0.0349, 3.14159265]
+# [미실측] GPS 안테나: 앞차축 바로 위, 뒷차축에서 1.25 m (축거). 높이 실측 후 주석 해제
 #  - parent: base_link
 #    child: gps_link
-#    xyz: [0.0, 0.0, 0.90]
+#    xyz: [1.25, 0.0, <높이>]
 #    rpy: [0.0, 0.0, 0.0]
+# [미실측] 카메라 See3CAM_CU31: 롤바 전면 라이다 아래, 지면→하우징 하단 1.08 m. x·광학 중심 높이 실측 후
+#  - parent: base_link
+#    child: camera_link
+#    xyz: [<x>, 0.0, <높이>]
+#    rpy: [0.0, 0.0, 0.0]
+# [미실측] IMU iAHRS: 위치 실측 후
 #  - parent: base_link
 #    child: imu_link
-#    xyz: [0.0, 0.0, 0.20]
+#    xyz: [<x>, <y>, <z>]
 #    rpy: [0.0, 0.0, 0.0]

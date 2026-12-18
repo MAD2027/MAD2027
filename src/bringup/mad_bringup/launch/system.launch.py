@@ -4,7 +4,10 @@
 통합할 준비가 되면 아래 TEAM_LAUNCHES 에 한 줄 추가하는 PR 을 올린다.
 설치되지 않은 패키지는 건너뛰므로 일부 팀만 있어도 실행된다.
 
-  ros2 launch mad_bringup system.launch.py                     # 실제 센서
+  ros2 launch mad_bringup system.launch.py                     # 실제 센서, 1/5 스케일카
+  ros2 launch mad_bringup system.launch.py vehicle:=xe26       # 금색차 (config/static_tf/xe26.yaml)
+  ros2 launch mad_bringup system.launch.py only:=gps           # GPS 팀 런치만 (+ 상태 감시, static TF)
+  ros2 launch mad_bringup system.launch.py only:=gps,lidar,fusion
   ros2 launch mad_bringup system.launch.py use_sim_time:=true  # rosbag 재생 (ros2 bag play ... --clock)
 
 use_sim_time 은 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
@@ -14,36 +17,68 @@ import os
 
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from mad_bringup.static_tf import load_static_transforms
+from mad_bringup.topic_watch import load_watched
 
-# (패키지 이름, launch 파일 이름)
+# (팀, 패키지 이름, launch 파일 이름). only:= 에는 팀 이름이나 패키지 이름을 쓴다.
 TEAM_LAUNCHES = [
-    ("mad_fusion", "fusion.launch.py"),  # 센서 융합 (4팀 공동)
-    # ("camera_lane", "camera.launch.py"),
-    # ("gps_localization", "gps.launch.py"),
-    # ("lidar_obstacle", "lidar.launch.py"),
-    # ("control_driver", "control.launch.py"),
+    ("fusion", "mad_fusion", "fusion.launch.py"),  # 센서 융합 (4팀 공동)
+    # ("camera", "camera_lane", "camera.launch.py"),
+    # ("gps", "gps_localization", "gps.launch.py"),
+    # ("lidar", "lidar_obstacle", "lidar.launch.py"),
+    # ("control", "control_driver", "control.launch.py"),
 ]
 
 
-def generate_launch_description() -> LaunchDescription:
+def parse_only(text: str) -> set[str]:
+    """only:= 값 'gps, lidar' → {'gps', 'lidar'}. 비어 있으면 전체."""
+    return {x.strip() for x in text.split(",") if x.strip()}
+
+
+def select_launches(only: set[str]) -> list[tuple[str, str, str]]:
+    if not only:
+        return list(TEAM_LAUNCHES)
+    known = {name for team, package, _ in TEAM_LAUNCHES for name in (team, package)}
+    unknown = only - known - {"camera", "gps", "lidar", "control", "fusion"}
+    if unknown:
+        raise ValueError(f"only:= 에 모르는 이름: {', '.join(sorted(unknown))} (팀 이름 또는 TEAM_LAUNCHES 의 패키지 이름)")
+    return [item for item in TEAM_LAUNCHES if item[0] in only or item[1] in only]
+
+
+def _launch_setup(context, *args, **kwargs):
     share = get_package_share_directory("mad_bringup")
     config = os.path.join(share, "config", "system.yaml")
     use_sim_time = LaunchConfiguration("use_sim_time")
     sim_time = {"use_sim_time": use_sim_time}
+    vehicle = LaunchConfiguration("vehicle").perform(context)
+    only = parse_only(LaunchConfiguration("only").perform(context))
 
-    actions = [
-        DeclareLaunchArgument("use_sim_time", default_value="false", description="rosbag 재생 시 true (--clock 필요)"),
-        Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen"),
-    ]
+    actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
-    # 센서 장착 위치 (config/static_tf.yaml): base_link → camera_link 등
-    for tf in load_static_transforms(os.path.join(share, "config", "static_tf.yaml")):
+    # 외부 드라이버 토픽 감시 (config/watched_topics.yaml 이 비어 있으면 띄우지 않는다)
+    watch_file = os.path.join(share, "config", "watched_topics.yaml")
+    if load_watched(watch_file):
+        actions.append(
+            Node(
+                package="mad_bringup",
+                executable="topic_monitor",
+                parameters=[{"watch_file": watch_file}, sim_time],
+                output="screen",
+            )
+        )
+
+    # 센서 장착 위치 (config/static_tf/<vehicle>.yaml): base_link → camera_link 등
+    tf_file = os.path.join(share, "config", "static_tf", f"{vehicle}.yaml")
+    if not os.path.isfile(tf_file):
+        choices = sorted(f[: -len(".yaml")] for f in os.listdir(os.path.dirname(tf_file)) if f.endswith(".yaml"))
+        raise ValueError(f"vehicle:={vehicle} 의 장착 위치 파일이 없습니다. 쓸 수 있는 값: {', '.join(choices)}")
+    actions.append(LogInfo(msg=f"[bringup] 차량 {vehicle}, 팀 런치 {', '.join(sorted(only)) if only else '전체'}"))
+    for tf in load_static_transforms(tf_file):
         actions.append(
             Node(
                 package="tf2_ros",
@@ -54,7 +89,7 @@ def generate_launch_description() -> LaunchDescription:
             )
         )
 
-    for package, launch_file in TEAM_LAUNCHES:
+    for _team, package, launch_file in select_launches(only):
         try:
             team_share = get_package_share_directory(package)
         except PackageNotFoundError:
@@ -67,4 +102,19 @@ def generate_launch_description() -> LaunchDescription:
                 launch_arguments={"use_sim_time": use_sim_time}.items(),
             )
         )
-    return LaunchDescription(actions)
+    return actions
+
+
+def generate_launch_description() -> LaunchDescription:
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument("use_sim_time", default_value="false", description="rosbag 재생 시 true (--clock 필요)"),
+            DeclareLaunchArgument(
+                "vehicle", default_value="scale5", description="차량: scale5(1/5 스케일카) / xe26(금색차)"
+            ),
+            DeclareLaunchArgument(
+                "only", default_value="", description="이 팀만 실행 (쉼표 구분, 예: gps,lidar). 비우면 전체"
+            ),
+            OpaqueFunction(function=_launch_setup),
+        ]
+    )

@@ -4,7 +4,8 @@ import pytest
 
 from mad_bringup.static_tf import StaticTransform, load_static_transforms
 
-SHIPPED = Path(__file__).resolve().parent.parent / "config" / "static_tf.yaml"
+# 차량별 장착 위치 파일 (config/static_tf/<vehicle>.yaml)
+SHIPPED = sorted((Path(__file__).resolve().parent.parent / "config" / "static_tf").glob("*.yaml"))
 
 
 def write(tmp_path, text):
@@ -13,8 +14,13 @@ def write(tmp_path, text):
     return str(path)
 
 
-def test_shipped_config_valid():
-    load_static_transforms(str(SHIPPED))
+def test_shipped_vehicles_exist():
+    assert {p.stem for p in SHIPPED} >= {"scale5", "xe26"}  # system.launch.py 의 vehicle 기본값과 금색차
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)
+def test_shipped_config_valid(path):
+    load_static_transforms(str(path))
 
 
 def test_load_and_args(tmp_path):
