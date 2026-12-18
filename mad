@@ -18,7 +18,8 @@ usage() {
   ./mad test [패키지]     빌드 후 테스트하고 결과를 요약
   ./mad run [이름] [인자] 실행. 기본은 system (mad_bringup/launch/<이름>.launch.py)
                           예) ./mad run   ./mad run system use_sim_time:=true
-  ./mad record [이름]     공통 토픽을 bags/<이름>_<시각> 에 mcap 으로 녹화
+  ./mad record [이름]     공통 토픽을 bags/<날짜_시각>_<이름> 에 mcap 으로 녹화
+                          이름은 장소_코스_속도_파라미터버전 (예: school_loop_20kmh_v3)
   ./mad check [옵션]      런치 전 하드웨어 점검 (센서 고정 이름, GPS RTK 상태, IMU, 카메라, 라이다)
                           예) ./mad check --quick   ./mad check --require gps,imu
   ./mad devices [옵션]    센서 장치 설정 설치 (고정 이름, 수신 버퍼, 권한). 처음 한 번, 내 PC 터미널·Orin
@@ -166,11 +167,19 @@ cmd_run() {
   exec ros2 launch mad_bringup "$name.launch.py" "$@"
 }
 
+# 공통 토픽 (docs/INTERFACES.md 의 표와 같게 유지)
+COMMON_TOPICS=(/tf /tf_static /system/status
+  /camera/lane_info /camera/traffic_light /lidar/obstacles
+  /gps/quality /ego_state /fusion/behavior_state /control/debug)
+
 cmd_record() {
   need_ros record
+  # 파일 이름: 날짜_시각_이름. 이름은 장소_코스_속도_파라미터버전 으로 적는다 (예: school_loop_20kmh_v3)
+  # 저장 위치: MAD_BAG_DIR (기본 bags/). Orin 은 NVMe 의 폴더로 지정한다
+  local dir=${MAD_BAG_DIR:-bags}
   local out
-  out=bags/${1:-drive}_$(date +%Y%m%d_%H%M%S)
-  # 녹화 토픽: 융합 입력 목록 + 좌표 변환 + 노드 상태 + EXTRA_TOPICS(공백 구분)
+  out=$dir/$(date +%Y%m%d_%H%M%S)_${1:-drive}
+  # 녹화 토픽: 공통 토픽 + 융합 입력 목록 + EXTRA_TOPICS(공백 구분)
   local topics
   mapfile -t topics < <(python3 - <<'PY'
 import yaml
@@ -181,8 +190,14 @@ PY
   )
   local extra
   read -ra extra <<< "${EXTRA_TOPICS:-}"
-  topics+=(/tf /tf_static /system/status "${extra[@]}")
-  mkdir -p bags
+  mapfile -t topics < <(printf '%s\n' "${COMMON_TOPICS[@]}" "${topics[@]}" "${extra[@]}" | awk 'NF && !seen[$0]++')
+  mkdir -p "$dir"
+  # 남은 용량이 100GB 아래면 경고 (41번 계획서 8.3절)
+  local free_gb
+  free_gb=$(df -P --block-size=1G "$dir" | awk 'NR==2 {print $4}')
+  if [ "${free_gb:-0}" -lt 100 ]; then
+    echo "⚠️  $dir 의 남은 용량이 ${free_gb}GB 입니다. 지난 녹화를 공유 드라이브로 옮기고 지우세요." >&2
+  fi
   echo "녹화: $out (Ctrl+C 로 끝냄)"
   printf '  %s\n' "${topics[@]}"
   exec ros2 bag record -s mcap -o "$out" "${topics[@]}"

@@ -78,18 +78,22 @@ inputs:
 ```bash
 # 터미널 1: 전체 시스템 실행
 ./mad run
-# 터미널 2: 녹화 (Ctrl+C 로 끝냄) → bags/school_loop_<시각>/
-./mad record school_loop
+# 터미널 2: 녹화 (Ctrl+C 로 끝냄) → bags/<날짜_시각>_school_loop_20kmh_v3/
+./mad record school_loop_20kmh_v3
 ```
 
-녹화 토픽은 `fusion_inputs.yaml` 의 입력 + `/tf` `/tf_static` `/system/status` 입니다. 더 넣으려면 `EXTRA_TOPICS="/camera/image_raw /scan" ./mad record 이름`.
-녹화 파일은 git 에 올리지 않고 팀 공유 드라이브에 올립니다.
+녹화 규칙 (41번 계획서 8.3절):
+- 이름은 `장소_코스_속도_파라미터버전` 으로 적는다. 날짜·시각은 자동으로 앞에 붙는다.
+- 녹화 토픽은 `docs/INTERFACES.md` 표의 공통 토픽 + `fusion_inputs.yaml` 의 입력이다. 더 넣으려면 `EXTRA_TOPICS="/camera/image_compressed" ./mad record 이름`.
+- 상시 녹화에는 압축 영상과 라이다 원시 패킷만 넣는다. 학습용 원본 영상은 필요한 구간만 따로 녹화한다.
+- Orin 에서는 녹화 파일을 eMMC 가 아니라 NVMe 에 둔다: `export MAD_BAG_DIR=<NVMe 폴더>` (~/.bashrc 에 넣어 두면 편하다).
+- 남은 용량이 100GB 아래면 `./mad record` 가 경고한다. 시험이 끝나면 녹화 파일을 팀 공유 드라이브로 옮기고 Orin 에서 지운다. git 에는 올리지 않는다.
 
 ## 3단계. 녹화 데이터로 융합 개발 (노트북)
 
 ```bash
 # 컨테이너 터미널 1: 녹화 재생 (--clock: bag 의 시각을 /clock 으로 발행)
-ros2 bag play bags/school_loop_... --clock --loop
+ros2 bag play bags/<날짜_시각>_school_loop_20kmh_v3 --clock --loop
 # 컨테이너 터미널 2: bag 시각으로 실행
 ./mad run system use_sim_time:=true
 ```
