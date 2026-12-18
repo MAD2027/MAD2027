@@ -318,6 +318,7 @@ src/interfaces/          팀 간 공용 메시지 (mad_interfaces)
 src/bringup/             통합 런치, 노드 상태 감시, 차량 제원·센서 장착 위치 (mad_bringup)
 firmware/arduino/        아두이노 스케치
 docs/                    INTEGRATION(융합·통합 절차), INTERFACES(팀 간 메시지), DATA_RULES(시간·파라미터·녹화·지표 규칙)
+docs/plan/               41번 계획서 원문 (인지·판단·제어 통합 검증 시스템 개발 계획)
 CLAUDE.md                AI 코딩 도구 지침
 ```
 
