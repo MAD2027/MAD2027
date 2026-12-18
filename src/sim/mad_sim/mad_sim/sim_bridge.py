@@ -28,7 +28,7 @@ class SimBridge(Node):
         if self.mode not in ("sim", "hil"):
             raise ValueError(f"mode 는 sim 또는 hil 입니다 (현재 {self.mode})")
         publish, subscribe = load_sim_topics(topics_file)
-        self.publish = up_to_stage(publish, stage)
+        self.publish = up_to_stage(publish, stage, self.mode)
         # hil 이면 제어 명령은 실제 액추에이터(control_driver)가 받는다
         self.subscribe = up_to_stage(subscribe, stage) if self.mode == "sim" else []
         for t in self.publish:

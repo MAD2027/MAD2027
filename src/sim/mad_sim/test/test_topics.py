@@ -16,6 +16,13 @@ def test_shipped_file():
     assert "/ouster/points" in [t.topic for t in up_to_stage(publish, 3)]
 
 
+def test_vehicle_state_only_in_sim():
+    publish, _ = load_sim_topics(str(SHIPPED))
+    assert "/vehicle/state" in [t.topic for t in up_to_stage(publish, 1, "sim")]
+    assert "/vehicle/state" not in [t.topic for t in up_to_stage(publish, 3, "hil")]
+    assert "/gps/nmea_sentence" in [t.topic for t in up_to_stage(publish, 2, "hil")]
+
+
 def test_sources():
     assert SOURCES == ("real", "sim", "hil")
 
@@ -26,6 +33,7 @@ def test_sources():
         ("publish:\n  - {name: a, topic: gps, type: sensor_msgs/msg/NavSatFix}\n", "topic"),
         ("publish:\n  - {name: a, topic: /a, type: NavSatFix}\n", "type"),
         ("publish:\n  - {name: a, topic: /a, type: a/msg/B, stage: 4}\n", "stage"),
+        ("publish:\n  - {name: a, topic: /a, type: a/msg/B, modes: [real]}\n", "modes"),
         ("publish:\n  - {name: a, topic: /a, type: a/msg/B}\nsubscribe:\n  - {name: a, topic: /b, type: a/msg/B}\n", "겹칩니다"),
     ],
 )

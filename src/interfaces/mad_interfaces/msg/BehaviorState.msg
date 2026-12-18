@@ -13,3 +13,5 @@ uint8 state                  # 위 상수 중 하나
 float32 gps_weight           # 경로 출처 가중치 w (기준 경로 = w·GPS + (1−w)·차선), 0~1
 float32 target_speed         # 목표 속도 [m/s]
 string reason                # 마지막 상태 전이 사유 (앱 표시용)
+float32 path_divergence      # GPS 경로와 차선 경로 사이 횡거리 [m] (차선 경로가 없으면 NaN, 계획서 4.5절)
+bool divergence_warning      # 어긋남이 기준(예: 0.5 m)을 넘어 감속 중인지 (앱 경고)

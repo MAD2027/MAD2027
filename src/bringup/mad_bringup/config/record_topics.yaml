@@ -12,16 +12,26 @@ common:
   - /camera/traffic_light
   - /lidar/obstacles
   - /gps/quality
+  - /gps/route
   - /ego_state
+  - /camera/stop_line
   - /fusion/behavior_state
+  - /planning/reference_path
   - /control/cmd
   - /control/debug
+  - /vehicle/state
+  # 앱용 디버그 (압축·축소)
+  - /camera/debug_image/compressed
+  - /lidar/points_filtered
+  # 시뮬레이션 정답값 (source:=sim/hil 일 때만 발행)
+  - /sim/ground_truth
 
 # 센서 드라이버 출력 중 상시 녹화할 것: 압축 영상과 라이다 원시 패킷 (1시간 약 20~65 GB)
 # 라이다 원시 패킷은 재생할 때 ouster_ros 로 점군을 다시 만든다 (metadata 필요)
 drivers:
   - /gps/fix
   - /gps/vel
+  - /gps/nmea_sentence           # GGA 원문: RTK Fixed(4)·Float(5) 구별용 (/gps/fix status 로는 못 함)
   - /imu/data
   - /camera/image_raw/compressed
   - /camera/camera_info

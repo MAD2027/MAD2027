@@ -12,3 +12,4 @@ float32 horizontal_sigma     # 수평 오차 추정 σ [m]
 float32 fix_age              # 마지막 원시 fix 이후 지난 시간 [s]
 float32 rtk_fixed_ratio      # 최근 10 s 동안 RTK Fixed 비율 0~1
 uint8 num_satellites         # 사용 위성 수 (앱 GPS 패널, 41번 계획서 9.1절)
+float32 hdop                 # 수평 정밀도 저하율 HDOP (작을수록 좋음, 안테나 이상 판단, GPS 백서 4.2절)

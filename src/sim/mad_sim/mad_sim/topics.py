@@ -15,12 +15,16 @@ class SimTopic:
     topic: str
     type: str
     stage: int
+    modes: tuple[str, ...] = ("sim", "hil")
 
 
 def _items(data: dict, key: str, path: str) -> list[SimTopic]:
     out = []
     for item in data.get(key) or []:
-        topic = SimTopic(str(item["name"]), str(item["topic"]), str(item["type"]), int(item.get("stage", 1)))
+        modes = tuple(str(m) for m in item.get("modes", ("sim", "hil")))
+        topic = SimTopic(str(item["name"]), str(item["topic"]), str(item["type"]), int(item.get("stage", 1)), modes)
+        if not modes or any(m not in ("sim", "hil") for m in modes):
+            raise ValueError(f"{path}: {key}.{topic.name} 의 modes 는 sim, hil 중에서 고릅니다")
         if not topic.topic.startswith("/") or topic.type.count("/") != 2:
             raise ValueError(f"{path}: {key}.{topic.name} 의 topic 은 / 로 시작하고 type 은 패키지/msg/이름 형식이어야 합니다")
         if topic.stage not in (1, 2, 3):
@@ -41,5 +45,6 @@ def load_sim_topics(path: str) -> tuple[list[SimTopic], list[SimTopic]]:
     return publish, subscribe
 
 
-def up_to_stage(topics: list[SimTopic], stage: int) -> list[SimTopic]:
-    return [t for t in topics if t.stage <= stage]
+def up_to_stage(topics: list[SimTopic], stage: int, mode: str | None = None) -> list[SimTopic]:
+    """stage 까지의 토픽. mode 를 주면 그 모드가 맡는 것만."""
+    return [t for t in topics if t.stage <= stage and (mode is None or mode in t.modes)]

@@ -18,6 +18,10 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/EgoState.msg"
   "msg/BehaviorState.msg"
   "msg/ControlDebug.msg"
+  "msg/StopLine.msg"
+  "msg/ReferencePoint.msg"
+  "msg/ReferencePath.msg"
+  "msg/VehicleState.msg"
   DEPENDENCIES std_msgs geometry_msgs
 )
 

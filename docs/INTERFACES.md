@@ -5,22 +5,79 @@
 
 ## 현재 목록
 
+인지 → 판단 → 제어 순서로 나눴다 (41번 계획서 1장 구조, 4.6절 센서 융합 순서).
+
+```
+센서 드라이버 ─▶ 인지(팀별) ─────────▶ 판단(fusion) ───────────────▶ 제어 ─▶ control_driver ─▶ 아두이노
+ /gps/fix …      /ego_state /gps/quality   /fusion/behavior_state         /control/cmd     │
+ /imu/data       /gps/route                /planning/reference_path       /control/debug   │
+ /camera/…       /camera/lane_info …                                                        │
+ /ouster/…       /lidar/obstacles                         ◀──────── /vehicle/state ◀───────┘
+```
+
+### 1. 센서 드라이버 (외부 패키지, `mad_bringup/package.xml`)
+
+| 토픽 | 메시지 | 발행 | 구독 | 주기 | 상태 |
+|---|---|---|---|---|---|
+| `/gps/fix` | `sensor_msgs/NavSatFix` | nmea_navsat_driver (SMC-2000, `/dev/gps`) | GPS | 약 5Hz | 초안 |
+| `/gps/vel` | `geometry_msgs/TwistStamped` | nmea_navsat_driver | GPS | 약 5Hz | 초안 |
+| `/gps/nmea_sentence` | `nmea_msgs/Sentence` | nmea_navsat_driver (`nmea_topic_serial_reader`) | GPS, 녹화 | 문장마다 | 초안 |
+| `/imu/data` | `sensor_msgs/Imu` | IMU 드라이버 (iAHRS, GPS 팀 작성) | GPS | 100Hz 안팎 | 초안 |
+| `/camera/image_raw` | `sensor_msgs/Image` | usb_cam (See3CAM_CU31) | 카메라 | 30Hz | 초안 |
+| `/camera/image_raw/compressed` | `sensor_msgs/CompressedImage` | image_transport (usb_cam) | 녹화, 앱 | 30Hz | 초안 |
+| `/camera/camera_info` | `sensor_msgs/CameraInfo` | usb_cam (내부 보정값) | 카메라 | 30Hz | 초안 |
+| `/ouster/points` | `sensor_msgs/PointCloud2` | ouster_ros (OS1-32, 1024x20) | 라이다 | **20Hz** | 초안 |
+| `/ouster/lidar_packets`, `/ouster/imu_packets`, `/ouster/metadata` | ouster_sensor_msgs, `std_msgs/String` | ouster_ros | 녹화 (재생 때 점군 복원) | 패킷마다 | 초안 |
+
+- **RTK 보정**: SMC-2000 이 안의 USIM·LTE 로 보정 정보를 직접 받고, PC 에는 보정이 끝난 위치가 NMEA 로 들어온다 (2026 GPS 백서 2장). 그래서 ROS 에는 보정(RTCM/NTRIP) 토픽을 두지 않는다. USB-C(LTE 쪽)는 PC 가 아니라 보조배터리에 꽂는다 (PC 에 꽂으면 USIM 데이터를 써 버린다).
+- **RTK Fixed 판정**: nmea_navsat_driver 는 GGA Fix 상태 4(Fixed)·5(Float)를 `/gps/fix` 의 status 2 로 똑같이 바꾼다. 그래서 GPS 팀은 `/gps/nmea_sentence` 의 GGA 원래 값(Fix 상태, 위성 수, HDOP)으로 `GpsQuality` 를 판정하고, 원문을 녹화에 남긴다. GGA 를 못 읽을 때만 `/gps/fix` 의 σ(√covariance ≤ 0.30 m → Fixed)를 쓴다 (백서 4.5절).
+- **라이다 주기**: 20Hz 로 정했다 (1024x20, 2026-12-18). 41번 계획서 8.2절의 라이다 녹화 용량(10Hz 기준)은 약 2배로 본다.
+
+### 2. 인지 (팀 출력)
+
+| 토픽 | 메시지 | 발행 | 구독 | 주기 | 상태 |
+|---|---|---|---|---|---|
+| `/ego_state` | `mad_interfaces/EgoState` | GPS | 융합, 제어, 앱 | 20Hz | 초안 |
+| `/gps/quality` | `mad_interfaces/GpsQuality` | GPS | 융합(경로 가중치), 앱 | GPS 출력 주기 | 초안 |
+| `/gps/route` | `mad_interfaces/ReferencePath` | GPS (매핑 경로, 곡률·구간 속도 제한 포함) | 융합, 앱(미니맵) | 경로를 읽을 때·바뀔 때 (transient_local) | 초안 |
+| `/camera/lane_info` | `mad_interfaces/LaneInfo` | 카메라 | 융합, 제어, 앱 | 카메라 FPS | 초안 |
+| `/camera/traffic_light` | `mad_interfaces/TrafficLight` | 카메라 | 융합(판단), 앱 | 카메라 FPS | 초안 |
+| `/camera/stop_line` | `mad_interfaces/StopLine` | 카메라 | 융합(판단), 앱 | 카메라 FPS | 초안 |
+| `/lidar/obstacles` | `mad_interfaces/ObstacleArray` | 라이다 | 융합(판단), 제어, 앱 | 20Hz | 초안 |
+
+- TF `map` → `odom` → `base_link` 는 GPS 팀이 발행한다 (`/ego_state` 와 같은 값). `base_link` → 센서는 통합 런치의 static TF.
+
+### 3. 판단 (융합, 4팀 공동)
+
+| 토픽 | 메시지 | 발행 | 구독 | 주기 | 상태 |
+|---|---|---|---|---|---|
+| `/fusion/behavior_state` | `mad_interfaces/BehaviorState` | 융합(판단) | 제어, 앱 | 상태 바뀔 때 + 주기 발행 | 초안 |
+| `/planning/reference_path` | `mad_interfaces/ReferencePath` | 융합(판단): w·GPS 경로 + (1−w)·차선 경로, 계획 속도 포함 | 제어, 앱 | 20Hz | 초안 |
+
+### 4. 제어
+
+| 토픽 | 메시지 | 발행 | 구독 | 주기 | 상태 |
+|---|---|---|---|---|---|
+| `/control/cmd` | `ackermann_msgs/AckermannDriveStamped` | 제어(제어기) | `control_driver`(실차·1/5카), `mad_sim`(source:=sim) | 10Hz 이상 (0.3 s 넘게 끊기면 정지) | 사용 중 |
+| `/control/debug` | `mad_interfaces/ControlDebug` | 제어 | 앱, 비교 도구 | 제어 주기 | 초안 |
+| `/vehicle/state` | `mad_interfaces/VehicleState` | `control_driver` (source:=sim 이면 `mad_sim`) | 제어, GPS(바퀴 속도), 앱, 비교 도구 | 보드 보고 주기 (20Hz 이상) | 초안 |
+
+- `ControlDebug.actual_steering` 은 `/vehicle/state` 의 `steering_angle` 을 옮겨 적는다.
+
+### 5. 시스템·앱·시뮬레이션
+
 | 토픽 | 메시지 | 발행 | 구독 | 주기 | 상태 |
 |---|---|---|---|---|---|
 | `/system/status` | `mad_interfaces/NodeStatus` | 모든 노드 (연산 장치 상태는 `system_monitor`, `team: system`) | `mad_bringup/system_monitor`, 앱 | 1Hz 이상 | 사용 중 |
-| `/tf`, `/tf_static` | `tf2_msgs/TFMessage` | 각 팀 노드, 통합 런치(static TF) | 모두 | - | 사용 중 |
-| `/camera/lane_info` | `mad_interfaces/LaneInfo` | 카메라 | 융합, 제어, 앱 | 카메라 FPS | 초안 |
-| `/camera/traffic_light` | `mad_interfaces/TrafficLight` | 카메라 | 융합(판단), 앱 | 카메라 FPS | 초안 |
-| `/lidar/obstacles` | `mad_interfaces/ObstacleArray` | 라이다 | 융합(판단), 제어, 앱 | 10Hz | 초안 |
-| `/gps/quality` | `mad_interfaces/GpsQuality` | GPS | 융합(경로 가중치), 앱 | GPS 출력 주기 | 초안 |
-| `/ego_state` | `mad_interfaces/EgoState` | GPS | 융합, 제어, 앱 | 20Hz | 초안 |
-| `/fusion/behavior_state` | `mad_interfaces/BehaviorState` | 융합(판단) | 제어, 앱 | 상태 바뀔 때 + 주기 발행 | 초안 |
-| `/control/debug` | `mad_interfaces/ControlDebug` | 제어 | 앱, 비교 도구 | 제어 주기 | 초안 |
-| `/control/cmd` | `ackermann_msgs/AckermannDriveStamped` | 제어(제어기) | `control_driver`(실차·1/5카), `mad_sim`(source:=sim) | 10Hz 이상 (0.3 s 넘게 끊기면 정지) | 사용 중 |
+| `/tf`, `/tf_static` | `tf2_msgs/TFMessage` | GPS(map→odom→base_link), 통합 런치(static TF) | 모두 | - | 사용 중 |
+| `/robot_description` | `std_msgs/String` | 통합 런치 (`viewer:=true`) | 앱 | 한 번 (transient_local) | 사용 중 |
+| `/camera/debug_image/compressed` | `sensor_msgs/CompressedImage` | 카메라 (차선·신호등 인지 결과를 그린 영상) | 앱 | 10Hz 이하 | 초안 |
+| `/lidar/points_filtered` | `sensor_msgs/PointCloud2` | 라이다 (지면 제거·축소 점군) | 앱 | 10Hz 이하 | 초안 |
+| `/sim/ground_truth` | `nav_msgs/Odometry` | `mad_sim` | 비교 도구 | 시뮬레이터 주기 | 초안 |
 
-- "초안" 메시지는 41번 계획서(인지·판단·제어 통합 검증 시스템) 2.1절의 주요 필드로 만든 첫 정의다. 토픽 이름과 주기도 초안이다. 각 팀이 실제로 발행을 시작하기 전까지는 아래 절차 없이 필드를 고쳐도 되고, 발행을 시작하면 "사용 중" 으로 바꾸고 아래 절차를 따른다.
-- 앱과 비교 도구는 이 표의 메시지만 읽는다. 팀 내부 토픽이 바뀌어도 이 메시지가 유지되면 앱과 비교 도구를 고치지 않는다.
-- `./mad record` 는 이 표의 토픽을 모두 녹화한다.
+- 앱으로 보내는 디버그 토픽은 무선 대역 때문에 압축·축소하고 주기를 낮춘다 (계획서 9.2절).
+
+### 이 표에 대해
 
 공통 규칙:
 - 단위는 SI(m, rad, s). `header.frame_id` 를 채우고 `header.stamp` 에는 센서 측정 시각을 넣는다 (발행 시각 아님).

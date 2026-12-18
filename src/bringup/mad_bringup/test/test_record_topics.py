@@ -14,12 +14,14 @@ def test_shipped_file_valid():
 
 
 def test_interfaces_table_topics_are_recorded():
-    # docs/INTERFACES.md 표의 토픽은 모두 녹화 목록(common)에 있어야 한다
+    # docs/INTERFACES.md 표의 토픽은 모두 녹화 목록(common, drivers, raw 중 하나)에 있어야 한다
     text = (REPO / "docs" / "INTERFACES.md").read_text(encoding="utf-8")
     table = [line for line in text.splitlines() if line.startswith("| `/")]
     topics = {t for line in table for t in re.findall(r"`(/[^`]+)`", line.split("|")[1])}
     assert topics, "INTERFACES.md 표를 읽지 못함"
-    assert topics <= set(load_groups()["common"])
+    groups = load_groups()
+    missing = topics - set(groups["common"] + groups["drivers"] + groups["raw"])
+    assert not missing, f"record_topics.yaml 에 없음: {sorted(missing)}"
 
 
 def test_raw_extra_and_dedup(tmp_path):
