@@ -1,0 +1,9 @@
+# arduino-cli 스케치 설정. profile 에 보드·코어·라이브러리 버전을 고정해 모두가 같은 버전으로 컴파일한다.
+profiles:
+  uno:
+    fqbn: arduino:avr:uno
+    platforms:
+      - platform: arduino:avr (1.8.6)
+    libraries:
+      - Servo (1.2.2)
+default_profile: uno
