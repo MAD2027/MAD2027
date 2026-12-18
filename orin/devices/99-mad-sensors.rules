@@ -1,0 +1,19 @@
+# MAD 센서 USB 장치 고정 이름 (udev). ./mad devices 가 /etc/udev/rules.d/ 에 복사한다.
+# USB 장치 번호(/dev/ttyACM0, /dev/video2 …)는 꽂는 순서와 재부팅에 따라 바뀌므로 고정 이름을 쓴다.
+# 값의 출처: 2026 GPS·제어·카메라 백서 (VID:PID 실측). 장치를 바꾸면 lsusb 로 VID:PID 를 확인해 고친다.
+# ID_MM_DEVICE_IGNORE: ModemManager 가 시리얼 포트를 모뎀으로 잘못 알고 여는 것을 막는다.
+
+# GPS: SMC-2000 안의 u-blox 수신 모듈 (1546:01a9 / 1546:01a8) → /dev/gps
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1546", SYMLINK+="gps", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# IMU: iAHRS (CP210x USB-시리얼, 10c4:ea60) → /dev/imu
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="imu", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# 카메라: See3CAM_CU31 (2560:c137) → /dev/camera. 영상 장치(index 0)만 (메타데이터 장치 제외)
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="2560", ATTRS{idProduct}=="c137", ATTR{index}=="0", SYMLINK+="camera"
+
+# 아두이노(정품 2341, CH340 호환 1a86, 2a03): 고정 이름 없이 노드가 첫 줄로 역할을 판별한다.
+# ModemManager 가 보드를 열어 리셋시키지 않도록 무시만 지정한다.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2a03", ENV{ID_MM_DEVICE_IGNORE}="1"

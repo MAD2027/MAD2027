@@ -7,12 +7,13 @@ FROM ros:humble-ros-base-jammy
 ENV DEBIAN_FRONTEND=noninteractive \
     ROS_DISTRO=humble
 
-# ROS 데스크톱(rviz2, rqt), 녹화(mcap), 빌드·테스트 도구
+# ROS 데스크톱(rviz2, rqt), 녹화(mcap), 빌드·테스트 도구, ./mad check 용 ping·v4l2-ctl
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-humble-desktop \
         ros-humble-rosbag2-storage-mcap \
         python3-pip python3-pytest python3-colcon-common-extensions python3-rosdep \
         sudo git curl ca-certificates usbutils \
+        iputils-ping v4l-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # 아두이노 컴파일 도구 (버전 고정)
