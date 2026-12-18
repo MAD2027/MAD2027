@@ -1,0 +1,8 @@
+# 코스 구간 예시 (41번 계획서 3장: 직선, 곡선, 교차로, 신호 접근으로 나누어 구간별 지표).
+# s = 기준 경로를 따라 출발선부터 잰 거리 [m]. s_start 이상 s_end 미만이 그 구간이다.
+# 코스마다 이 파일을 복사해 실제 경로에 맞게 고친다 (예: 학교 시험 코스, K-City 예선).
+segments:
+  - {name: straight_1, kind: straight, s_start: 0.0, s_end: 60.0}
+  - {name: curve_1, kind: curve, s_start: 60.0, s_end: 95.0}
+  - {name: signal_1, kind: signal_approach, s_start: 95.0, s_end: 130.0}
+  - {name: cross_1, kind: intersection, s_start: 130.0, s_end: 160.0}
