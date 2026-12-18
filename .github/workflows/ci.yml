@@ -1,4 +1,5 @@
-# PR 과 main 에서 전체를 빌드·테스트한다. main 보호 규칙의 필수 검사는 이 작업 하나 ("빌드·테스트").
+# PR 과 main 에서 전체를 빌드·테스트한다. main 보호 규칙의 필수 검사는 "빌드·테스트" 하나다.
+# "빌드·테스트 (arm64)" 는 Orin(arm64)에서만 깨지는 의존성·빌드 문제를 미리 보려는 것으로, 필수 검사가 아니다.
 name: CI
 
 on:
@@ -58,4 +59,37 @@ jobs:
         if: failure()
         with:
           name: colcon-log
+          path: log/
+
+  # Orin(Jetson, arm64)과 같은 CPU 구조에서 빌드·테스트한다. Orin 은 JetPack 6(Ubuntu 22.04)에 ROS 를 직접 설치하므로
+  # 같은 Ubuntu 22.04 arm64 + ROS Humble 로 확인한다 (CUDA·TensorRT 는 Orin 실기에서만 확인된다).
+  build-test-arm64:
+    name: 빌드·테스트 (arm64)
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 40
+    container: ros:humble-ros-base-jammy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: 의존성 설치 (package.xml, requirements.txt)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3-pip python3-pytest
+          rosdep update --rosdistro humble
+          rosdep install --from-paths src --ignore-src -y --rosdistro humble
+          pip3 install -r requirements.txt
+
+      - name: ROS 빌드
+        run: ./mad build
+
+      - name: ROS 테스트
+        run: ./mad test
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: failure()
+        with:
+          name: colcon-log-arm64
           path: log/
