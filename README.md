@@ -62,6 +62,8 @@ cd ~/mad2027
 ./orin/setup_orin.sh
 ```
 
+> ⚠️ **준비 중**: `orin/setup_orin.sh` 는 아직 main 에 없습니다. Orin 실기 확인 뒤 [PR #110](https://github.com/MAD2027/MAD2027/pull/110) 으로 들어올 예정입니다 ([#118](https://github.com/MAD2027/MAD2027/issues/118)). 그 전에는 위 마지막 줄이 `No such file or directory` 로 실패하니, Orin 설치는 담당자에게 문의하세요.
+
 설치 후에는 노트북의 컨테이너 안과 똑같이 `./mad build`, `./mad run` 을 씁니다.
 
 ### 센서 장치 설정 (센서를 꽂을 컴퓨터만, 처음 한 번)
@@ -306,7 +308,7 @@ git pull origin main
 ```
 mad                      유일한 명령 스크립트
 docker/Dockerfile        노트북용 개발 이미지 (GitHub 이 만들어 ghcr.io/mad2027/mad-dev:humble 에 올림)
-orin/setup_orin.sh       Orin 설치 스크립트
+orin/setup_orin.sh       Orin 설치 스크립트 (준비 중, #110)
 requirements.txt         pip 패키지 (버전 고정, 노트북·Orin 공통)
 src/camera|gps|lidar|control/   팀별 ROS 2 패키지
 src/fusion/              센서 융합·판단 (4팀 공동)
