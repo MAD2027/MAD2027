@@ -8,7 +8,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -19,7 +19,9 @@ def _setup(context, *args, **kwargs):
     vehicle = LaunchConfiguration("vehicle").perform(context)
     config = os.path.join(share, "config", f"{vehicle}.yaml")
     if not os.path.isfile(config):
-        raise ValueError(f"vehicle:={vehicle} 의 제어 설정 파일이 없습니다: config/{vehicle}.yaml")
+        # 통합 런치에서 다른 차량(xe26 등)을 고르면 제어만 빼고 나머지는 뜨게 한다
+        choices = sorted(f[: -len(".yaml")] for f in os.listdir(os.path.dirname(config)) if f.endswith(".yaml"))
+        return [LogInfo(msg=f"[control] vehicle:={vehicle} 제어 설정 없음 - 제어 건너뜀 (있는 설정: {', '.join(choices)})")]
     params = [config, {"use_sim_time": ParameterValue(LaunchConfiguration("use_sim_time"), value_type=bool)}]
     port = LaunchConfiguration("port").perform(context)
     if port:

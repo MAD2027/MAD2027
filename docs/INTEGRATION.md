@@ -52,9 +52,12 @@ inputs:
 | 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | GPS 팀 런치 + 상태 감시 + 센서 장착 위치 TF |
 | 센서 몇 개 + 융합 | `./mad run system only:=gps,lidar,fusion` | 고른 팀 런치 + 상태 감시 + TF |
 | 전체 | `./mad run` | `TEAM_LAUNCHES` 전체 |
+| 제어만 (1/5 카) | `./mad run system only:=control` | 제어 노드 + 상태 감시 + TF. 바퀴를 띄우고 시험 (`src/control/README.md`) |
 | 금색차 | 위 명령 뒤에 `vehicle:=xe26` | 금색차 장착 위치 (`static_tf/xe26.yaml`). 기본은 1/5 스케일카 `scale5` |
 
 - `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다.
+- `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.
+- **rosbag 재생(`use_sim_time:=true`) 때는 제어를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
 - 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다.
 - 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: `ros2 run nmea_navsat_driver nmea_serial_driver --ros-args -p port:=/dev/gps -p baud:=115200`). 그때는 TF·상태 감시가 없습니다.
 

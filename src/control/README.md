@@ -42,6 +42,9 @@ ros2 topic pub -r 10 /control/cmd ackermann_msgs/msg/AckermannDriveStamped "{dri
 
 상태 확인: `ros2 topic echo /system/status` (team: control).
 
+통합 런치에도 들어 있다: `./mad run` (전체), `./mad run system only:=control` (제어만).
+rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 않는다. 제어 설정이 없는 차량(`vehicle:=xe26`)이면 제어만 건너뛴다.
+
 ### 안전 장치
 
 - 명령이 `cmd_timeout_sec`(0.3 s) 넘게 없으면 노드가 구동을 중립으로 보낸다.

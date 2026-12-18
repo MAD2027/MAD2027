@@ -10,18 +10,27 @@
   ros2 launch mad_bringup system.launch.py only:=gps,lidar,fusion
   ros2 launch mad_bringup system.launch.py use_sim_time:=true  # rosbag 재생 (ros2 bag play ... --clock)
 
-use_sim_time 은 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
+use_sim_time 과 vehicle 은 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
+rosbag 재생(use_sim_time:=true) 때는 차를 실제로 움직이는 런치(HARDWARE_TEAMS)를 띄우지 않는다.
+꼭 필요하면 only:=control 처럼 이름으로 고른다.
 """
 
 import os
 
-from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from ament_index_python.packages import (
+    PackageNotFoundError,
+    get_package_share_directory,
+)
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    LogInfo,
+    OpaqueFunction,
+)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-
 from mad_bringup.static_tf import load_static_transforms
 from mad_bringup.topic_watch import load_watched
 
@@ -31,8 +40,11 @@ TEAM_LAUNCHES = [
     # ("camera", "camera_lane", "camera.launch.py"),
     # ("gps", "gps_localization", "gps.launch.py"),
     # ("lidar", "lidar_obstacle", "lidar.launch.py"),
-    # ("control", "control_driver", "control.launch.py"),
+    ("control", "control_driver", "control.launch.py"),  # 1/5 스케일카 제어 (설정 없는 차량은 스스로 건너뜀)
 ]
+
+# 차를 실제로 움직이는 팀. rosbag 재생 때는 only:= 로 직접 고르지 않으면 띄우지 않는다.
+HARDWARE_TEAMS = {"control"}
 
 
 def parse_only(text: str) -> set[str]:
@@ -40,9 +52,9 @@ def parse_only(text: str) -> set[str]:
     return {x.strip() for x in text.split(",") if x.strip()}
 
 
-def select_launches(only: set[str]) -> list[tuple[str, str, str]]:
+def select_launches(only: set[str], sim_time: bool = False) -> list[tuple[str, str, str]]:
     if not only:
-        return list(TEAM_LAUNCHES)
+        return [item for item in TEAM_LAUNCHES if not (sim_time and item[0] in HARDWARE_TEAMS)]
     known = {name for team, package, _ in TEAM_LAUNCHES for name in (team, package)}
     unknown = only - known - {"camera", "gps", "lidar", "control", "fusion"}
     if unknown:
@@ -57,6 +69,7 @@ def _launch_setup(context, *args, **kwargs):
     sim_time = {"use_sim_time": use_sim_time}
     vehicle = LaunchConfiguration("vehicle").perform(context)
     only = parse_only(LaunchConfiguration("only").perform(context))
+    sim = use_sim_time.perform(context).strip().lower() in ("true", "1", "yes")
 
     actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
@@ -89,7 +102,11 @@ def _launch_setup(context, *args, **kwargs):
             )
         )
 
-    for _team, package, launch_file in select_launches(only):
+    if sim and not only:
+        for team, package, _ in TEAM_LAUNCHES:
+            if team in HARDWARE_TEAMS:
+                actions.append(LogInfo(msg=f"[bringup] use_sim_time 이라 {package} 건너뜀 (필요하면 only:={team})"))
+    for _team, package, launch_file in select_launches(only, sim):
         try:
             team_share = get_package_share_directory(package)
         except PackageNotFoundError:
@@ -99,7 +116,7 @@ def _launch_setup(context, *args, **kwargs):
         actions.append(
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(path),
-                launch_arguments={"use_sim_time": use_sim_time}.items(),
+                launch_arguments={"use_sim_time": use_sim_time, "vehicle": vehicle}.items(),
             )
         )
     return actions

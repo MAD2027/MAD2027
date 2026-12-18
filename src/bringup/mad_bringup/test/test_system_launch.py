@@ -8,7 +8,7 @@ import pytest
 PKG = Path(__file__).resolve().parent.parent
 
 
-def load_launch(monkeypatch, share: Path):
+def load_launch(monkeypatch, share: Path, installed: dict[str, str] | None = None):
     pytest.importorskip("launch_ros", reason="ROS2 환경(컨테이너/CI)에서만 실행")
     from ament_index_python.packages import PackageNotFoundError
 
@@ -19,6 +19,8 @@ def load_launch(monkeypatch, share: Path):
     def fake_share(package: str) -> str:
         if package == "mad_bringup":
             return str(share)
+        if installed and package in installed:
+            return installed[package]
         raise PackageNotFoundError(package)  # 팀 패키지는 미설치로 처리
 
     monkeypatch.setattr(module, "get_package_share_directory", fake_share)
@@ -109,3 +111,53 @@ def test_shipped_static_tf_loads(monkeypatch, tmp_path, vehicle):
     share = make_share(tmp_path, files, (PKG / "config" / "watched_topics.yaml").read_text(encoding="utf-8"))
     module = load_launch(monkeypatch, share)
     expand(module, vehicle=vehicle)
+
+
+def included_packages(actions, packages=("mad_fusion", "control_driver")) -> dict[str, dict[str, str]]:
+    """IncludeLaunchDescription → {패키지: 넘긴 런치 인자}. 경로 안의 패키지 폴더 이름으로 구분한다."""
+    from launch import LaunchContext
+    from launch.actions import IncludeLaunchDescription
+
+    context = LaunchContext()
+    result = {}
+    for a in actions:
+        if isinstance(a, IncludeLaunchDescription):
+            location = str(a.launch_description_source.location)
+            package = next(p for p in packages if f"/{p}/launch/" in location)
+            result[package] = {
+                "".join(s.perform(context) for s in k): "".join(s.perform(context) for s in v) for k, v in a.launch_arguments
+            }
+    return result
+
+
+def test_control_is_integrated(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
+    assert ("control", "control_driver", "control.launch.py") in module.TEAM_LAUNCHES
+    assert [p for _, p, _ in module.select_launches({"control"})] == ["control_driver"]
+
+
+def test_hardware_teams_skipped_in_sim_time(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
+    sim = [p for _, p, _ in module.select_launches(set(), sim_time=True)]
+    assert "control_driver" not in sim and "mad_fusion" in sim
+    # 이름으로 고르면 rosbag 재생 중에도 띄운다
+    assert [p for _, p, _ in module.select_launches({"control"}, sim_time=True)] == ["control_driver"]
+
+
+def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n", "xe26": "static_transforms: []\n"})
+    installed = {}
+    for _, package, launch_file in [("fusion", "mad_fusion", "fusion.launch.py"), ("control", "control_driver", "control.launch.py")]:
+        pkg_share = tmp_path / package
+        (pkg_share / "launch").mkdir(parents=True)
+        (pkg_share / "launch" / launch_file).write_text("", encoding="utf-8")
+        installed[package] = str(pkg_share)
+    module = load_launch(monkeypatch, share, installed)
+
+    included = included_packages(expand(module, vehicle="xe26")[1])
+    assert included["control_driver"] == {"use_sim_time": "false", "vehicle": "xe26"}
+    assert included["mad_fusion"]["vehicle"] == "xe26"
+
+    included = included_packages(expand(module, use_sim_time="true")[1])
+    assert "control_driver" not in included and "mad_fusion" in included
+    assert "control_driver" in included_packages(expand(module, use_sim_time="true", only="control,fusion")[1])
