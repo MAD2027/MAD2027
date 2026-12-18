@@ -14,6 +14,7 @@ setup(
         ("share/" + package_name + "/launch", glob("launch/*.launch.py")),
         ("share/" + package_name + "/config", glob("config/*.yaml")),
         ("share/" + package_name + "/config/static_tf", glob("config/static_tf/*.yaml")),
+        ("share/" + package_name + "/config/vehicle", glob("config/vehicle/*.yaml")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,

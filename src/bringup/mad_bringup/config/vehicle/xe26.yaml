@@ -1,0 +1,27 @@
+# xE26(금색차, KASA) 차량 제원 (41번 계획서 2장 "차량 제원", 6.1절).
+# CarMaker Vehicle Data Set 입력값의 기준이다 (계획서 2장, 4.4절 K2). 1/5카(scale5.yaml)와 파일을 나눈다 (6.3절).
+# 단위 SI (m, rad, kg, m/s). 모르는 값은 null 로 두고 실측 후 채운다.
+# 값의 출처: MAD2026 white2/driving.py 주석 (계획서 6.1절 표).
+name: xe26
+description: 금색차 xE26
+
+wheelbase_m: 1.25
+track_m: null                  # [미실측] 윤거
+# 최대 조향: 가변저항 행정 기준 ±40°, 도로휠각은 그 57% → ±22.8°
+max_steer_rad: 0.3979          # 도로휠각 ±22.8°
+steer_sensor_max_rad: 0.6981   # 가변저항 행정 기준 ±40°
+steer_ratio: null              # [미실측] 조향 기어비
+max_speed_mps: 13.25           # 47.7 km/h
+
+mass_kg: null                  # [미실측] 총중량 (계획서 7.3절 추정 약 200 kg)
+front_axle_load_kg: null       # [미실측]
+rear_axle_load_kg: null        # [미실측]
+cg_height_m: null              # [미실측] 무게중심 높이 (추정 가능)
+tire: null                     # [미실측] 타이어 규격
+
+# 뷰어에 그리는 차체 상자 [m] (표시용 가정값, 실측 후 고친다)
+body:
+  length: 2.00
+  width: 1.20
+  height: 1.30
+  rear_overhang: 0.30
