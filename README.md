@@ -298,7 +298,7 @@ git pull origin main
 
 - `main` 에는 PR 로만 병합합니다. CI(**빌드·테스트**)가 통과해야 병합할 수 있습니다. 다른 팀원 리뷰는 필수가 아닙니다.
 - 다른 팀에 보내는 토픽·메시지가 생기거나 바뀌면 PR 에 적습니다. 팀 간 메시지는 [docs/INTERFACES.md](docs/INTERFACES.md), 융합·통합 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
-- 다른 팀 폴더와 공용 영역(`src/interfaces`, `src/bringup`, `docker/`, `.github/`, `mad`)은 그 팀·담당자와 이야기한 뒤 고칩니다.
+- 다른 팀 폴더와 공용 영역(`src/interfaces`, `src/bringup`, `src/sim`, `src/tools`, `docker/`, `.github/`, `mad`)은 그 팀·담당자와 이야기한 뒤 고칩니다.
 - 버전 표시가 필요하면 사람이 태그를 답니다: `git tag v0.1.0 && git push origin v0.1.0`
 
 ---
@@ -312,9 +312,12 @@ orin/setup_orin.sh       Orin 설치 스크립트 (준비 중, #110)
 requirements.txt         pip 패키지 (버전 고정, 노트북·Orin 공통)
 src/camera|gps|lidar|control/   팀별 ROS 2 패키지
 src/fusion/              센서 융합·판단 (4팀 공동)
+src/sim/                 시뮬레이터 연동 (mad_sim, 지금은 빈 패키지)
+src/tools/               공통 도구 (mad_metrics: 실차·시뮬레이션 공통 지표)
 src/interfaces/          팀 간 공용 메시지 (mad_interfaces)
-src/bringup/             통합 런치, 노드 상태 감시 (mad_bringup)
+src/bringup/             통합 런치, 노드 상태 감시, 차량 제원·센서 장착 위치 (mad_bringup)
 firmware/arduino/        아두이노 스케치
+docs/                    INTEGRATION(융합·통합 절차), INTERFACES(팀 간 메시지), DATA_RULES(시간·파라미터·녹화·지표 규칙)
 CLAUDE.md                AI 코딩 도구 지침
 ```
 

@@ -7,7 +7,7 @@
 
 | 토픽 | 메시지 | 발행 | 구독 | 주기 | 상태 |
 |---|---|---|---|---|---|
-| `/system/status` | `mad_interfaces/NodeStatus` | 모든 노드 | `mad_bringup/system_monitor` | 1Hz 이상 | 사용 중 |
+| `/system/status` | `mad_interfaces/NodeStatus` | 모든 노드 (연산 장치 상태는 `system_monitor`, `team: system`) | `mad_bringup/system_monitor`, 앱 | 1Hz 이상 | 사용 중 |
 | `/tf`, `/tf_static` | `tf2_msgs/TFMessage` | 각 팀 노드, 통합 런치(static TF) | 모두 | - | 사용 중 |
 | `/camera/lane_info` | `mad_interfaces/LaneInfo` | 카메라 | 융합, 제어, 앱 | 카메라 FPS | 초안 |
 | `/camera/traffic_light` | `mad_interfaces/TrafficLight` | 카메라 | 융합(판단), 앱 | 카메라 FPS | 초안 |
