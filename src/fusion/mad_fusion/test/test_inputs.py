@@ -41,6 +41,7 @@ def test_missing_key_rejected(tmp_path):
         "{name: lane, team: camera, topic: /lane, type: mad_interfaces/LaneInfo}",
         "{name: lane, team: camera, topic: lane, type: std_msgs/msg/String}",  # 상대 토픽
         "{name: lane, team: camera, topic: /lane, type: std_msgs/msg/String, qos: best_effort}",  # 모르는 QoS
+        "{name: lane, team: camera, topic: /lane, type: std_msgs/msg/String, timeout_sec: -1}",  # 음수 timeout
     ],
 )
 def test_malformed_type_or_topic_rejected(tmp_path, item):
@@ -54,6 +55,13 @@ SHIPPED = Path(__file__).resolve().parent.parent / "config" / "fusion_inputs.yam
 
 def test_shipped_inputs_valid():
     load_inputs(str(SHIPPED))
+
+
+def test_shipped_inputs_listed_in_interfaces():
+    """입력 토픽이 docs/INTERFACES.md 표에 있는지 (표가 팀 사이의 약속)."""
+    interfaces = (Path(__file__).resolve().parents[4] / "docs" / "INTERFACES.md").read_text(encoding="utf-8")
+    missing = [i.topic for i in load_inputs(str(SHIPPED)) if f"`{i.topic}`" not in interfaces]
+    assert not missing, f"docs/INTERFACES.md 표에 없는 입력 토픽: {missing}"
 
 
 def test_shipped_input_types_resolvable():
@@ -83,3 +91,13 @@ def test_ready_only_when_required_inputs_fresh(tmp_path):
     assert not tracker.ready(now=1.3)  # lane 0.2초 초과
     assert set(tracker.stale(now=1.3)) == {"lane", "debug"}
     assert tracker.latest()["gps"] == "G"
+
+
+def test_timeout_zero_stays_fresh_once_received(tmp_path):
+    """timeout_sec 0 (예: /gps/route, transient_local) 은 한 번 받으면 계속 유효."""
+    text = "inputs:\n  - {name: route, team: gps, topic: /gps/route, type: std_msgs/msg/String, timeout_sec: 0, qos: transient_local}\n"
+    tracker = InputTracker(load_inputs(write(tmp_path, text)))
+    assert tracker.stale(now=0.0) == ["route"]
+    tracker.update("route", "R", now=1.0)
+    assert tracker.stale(now=1000.0) == []
+    assert tracker.ready(now=1000.0)

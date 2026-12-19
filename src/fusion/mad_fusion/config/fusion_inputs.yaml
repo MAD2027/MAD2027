@@ -1,26 +1,57 @@
 # 융합 노드가 받는 센서 팀 출력 목록.
-# 각 팀의 출력(토픽/메시지)이 정해질 때마다 융합 작업자가 여기에 추가한다.
+# 각 팀의 출력(토픽/메시지)이 정해질 때마다 융합 작업자가 여기에 추가한다. 토픽 표는 docs/INTERFACES.md.
 # - 메시지 타입이 커스텀이면 먼저 src/interfaces 에 정의 (인터페이스 변경 요청 이슈)
 # - required: true 인 입력이 모두 timeout_sec 안에 들어와야 융합(fuse)을 실행한다
+# - timeout_sec: 0 = 한 번 받으면 계속 유효 (한 번만 발행하는 경로 등)
 # - ./mad record 가 이 목록의 토픽을 함께 녹화한다
-# - qos: reliable(기본) / sensor_data. 센서 드라이버(BEST_EFFORT)를 직접 받으면 sensor_data 로 맞춘다
-inputs: []
-# 예시 (센서 팀 출력이 정해지면 주석을 풀고 수정):
-#  - name: lane
-#    team: camera
-#    topic: /camera/lane_info
-#    type: mad_interfaces/msg/LaneInfo
-#    timeout_sec: 0.2
-#    required: true
-#  - name: gps
-#    team: gps
-#    topic: /gps/fix
-#    type: sensor_msgs/msg/NavSatFix
-#    timeout_sec: 0.5
-#    required: true
-#  - name: obstacles
-#    team: lidar
-#    topic: /lidar/obstacles
-#    type: mad_interfaces/msg/ObstacleArray
-#    timeout_sec: 0.2
-#    required: true
+# - qos: reliable(기본) / sensor_data / transient_local.
+#   센서 드라이버(BEST_EFFORT)를 직접 받으면 sensor_data, 한 번 발행하고 남겨 두는 토픽은 transient_local
+# - timeout_sec 는 발행 주기의 약 4배로 잡았다 (20Hz → 0.2 s, GPS 5Hz → 0.5 s)
+# - 센서 일부만 있을 때는 이 파일을 고치지 말고 복사본에서 required: false 로 바꿔 띄운다 (docs/INTEGRATION.md "융합 시험")
+inputs:
+  # ── GPS 팀 ──
+  - name: ego_state          # 자차 위치·자세·속도 (20Hz)
+    team: gps
+    topic: /ego_state
+    type: mad_interfaces/msg/EgoState
+    timeout_sec: 0.2
+    required: true
+  - name: gps_quality        # RTK 상태·HDOP → 경로 가중치 w. 없으면 차선 경로만 쓴다
+    team: gps
+    topic: /gps/quality
+    type: mad_interfaces/msg/GpsQuality
+    timeout_sec: 0.5
+    required: false
+  - name: gps_route          # 매핑 경로 (곡률·구간 속도 제한). 경로를 읽을 때·바뀔 때만 발행
+    team: gps
+    topic: /gps/route
+    type: mad_interfaces/msg/ReferencePath
+    timeout_sec: 0
+    required: false
+    qos: transient_local
+  # ── 카메라 팀 ──
+  - name: lane               # 차선 (카메라 30Hz)
+    team: camera
+    topic: /camera/lane_info
+    type: mad_interfaces/msg/LaneInfo
+    timeout_sec: 0.2
+    required: true
+  - name: traffic_light      # 신호등. 신호 구간에서만 의미가 있어 필수로 두지 않는다
+    team: camera
+    topic: /camera/traffic_light
+    type: mad_interfaces/msg/TrafficLight
+    timeout_sec: 0.2
+    required: false
+  - name: stop_line          # 정지선. 신호등과 같은 이유로 필수 아님
+    team: camera
+    topic: /camera/stop_line
+    type: mad_interfaces/msg/StopLine
+    timeout_sec: 0.2
+    required: false
+  # ── 라이다 팀 ──
+  - name: obstacles          # 장애물 목록 (20Hz)
+    team: lidar
+    topic: /lidar/obstacles
+    type: mad_interfaces/msg/ObstacleArray
+    timeout_sec: 0.2
+    required: true

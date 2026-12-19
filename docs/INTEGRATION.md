@@ -36,6 +36,7 @@ inputs:
     timeout_sec: 0.2     # 이보다 오래되면 끊김
     required: true       # 이 입력 없이는 융합하지 않음
     qos: reliable        # 기본값. 센서 드라이버(BEST_EFFORT, 예: Ouster)를 직접 받으면 sensor_data
+                         # 한 번 발행하고 남겨 두는 토픽(/gps/route)은 transient_local + timeout_sec: 0
 ```
 
 발행 쪽이 BEST_EFFORT 인데 `reliable` 로 구독하면 메시지가 하나도 들어오지 않습니다. 드라이버 토픽은 `ros2 topic info -v <토픽>` 으로 QoS 를 확인합니다.

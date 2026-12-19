@@ -10,11 +10,21 @@ import os
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rosidl_runtime_py.utilities import get_message
 
 from mad_fusion.inputs import InputTracker, load_inputs
 from mad_interfaces.msg import NodeStatus
+
+# fusion_inputs.yaml 의 qos 값 → 구독 QoS
+QOS_PROFILES = {
+    "reliable": 10,
+    "sensor_data": qos_profile_sensor_data,
+    # 한 번 발행하고 남겨 두는 토픽(/gps/route 등). 발행 쪽도 transient_local 이어야 한다.
+    "transient_local": QoSProfile(
+        depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
+    ),
+}
 
 
 class FusionNode(Node):
@@ -30,7 +40,7 @@ class FusionNode(Node):
         self.tracker = InputTracker(inputs)
         for item in inputs:
             msg_type = get_message(item.type)
-            qos = qos_profile_sensor_data if item.qos == "sensor_data" else 10
+            qos = QOS_PROFILES[item.qos]
             self.create_subscription(msg_type, item.topic, self._on_input(item.name), qos)
             self.get_logger().info(f"입력 구독: {item.name} ({item.team}) {item.topic} [{item.type}, {item.qos}]")
         if not inputs:

@@ -12,8 +12,9 @@ REQUIRED_KEYS = ("name", "team", "topic", "type")
 # ROS2 메시지 타입 표기: <패키지>/msg/<메시지> (예: sensor_msgs/msg/NavSatFix)
 TYPE_RE = re.compile(r"^[a-z][a-z0-9_]*/msg/[A-Z][A-Za-z0-9]*$")
 # 구독 QoS: reliable(기본, 팀 노드) / sensor_data(BEST_EFFORT, 센서 드라이버. 예: Ouster use_system_default_qos=false)
+# / transient_local(한 번만 발행하고 남겨 두는 토픽. 예: /gps/route). 늦게 뜬 구독자도 마지막 메시지를 받는다.
 # 발행 쪽이 BEST_EFFORT 인데 reliable 로 구독하면 메시지가 하나도 오지 않는다.
-QOS_CHOICES = ("reliable", "sensor_data")
+QOS_CHOICES = ("reliable", "sensor_data", "transient_local")
 
 
 @dataclass
@@ -47,6 +48,9 @@ def load_inputs(path: str) -> list[FusionInput]:
         qos = str(item.get("qos", "reliable"))
         if qos not in QOS_CHOICES:
             raise ValueError(f"inputs[{i}].qos '{qos}' 는 {QOS_CHOICES} 중 하나여야 합니다")
+        timeout_sec = float(item.get("timeout_sec", 0.5))
+        if timeout_sec < 0:
+            raise ValueError(f"inputs[{i}].timeout_sec 는 0 이상이어야 합니다 (0 = 한 번 받으면 계속 유효)")
         names.add(item["name"])
         inputs.append(
             FusionInput(
@@ -54,7 +58,7 @@ def load_inputs(path: str) -> list[FusionInput]:
                 team=item["team"],
                 topic=item["topic"],
                 type=item["type"],
-                timeout_sec=float(item.get("timeout_sec", 0.5)),
+                timeout_sec=timeout_sec,
                 required=bool(item.get("required", True)),
                 qos=qos,
             )
@@ -72,8 +76,12 @@ class InputTracker:
         item.last_time = now
 
     def stale(self, now: float) -> list[str]:
-        """아직 안 들어왔거나 timeout_sec 보다 오래된 입력 이름."""
-        return [i.name for i in self.inputs.values() if i.last_time is None or now - i.last_time > i.timeout_sec]
+        """아직 안 들어왔거나 timeout_sec 보다 오래된 입력 이름. timeout_sec 0 은 한 번 받으면 계속 유효."""
+        return [
+            i.name
+            for i in self.inputs.values()
+            if i.last_time is None or (i.timeout_sec > 0 and now - i.last_time > i.timeout_sec)
+        ]
 
     def ready(self, now: float) -> bool:
         """required 입력이 모두 신선하면 True."""
