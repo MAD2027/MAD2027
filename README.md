@@ -22,7 +22,7 @@ ROS 2 Humble(Ubuntu 22.04) + Python/C++ + 아두이노 자율주행 프로젝트
 
 ## 1. 설치
 
-처음 한 번만 합니다. 이미지 받는 데 시간이 걸리니 빠른 네트워크에서 하세요.
+처음 한 번만 합니다. 이미지 받는 데 시간이 걸리니 빠른 네트워크에서 하세요. 아래 우분투·윈도우 설치 명령(`apt`, `curl`, `wsl`, `git config`)은 어느 폴더에서 실행해도 됩니다.
 
 ### 우분투 22.04 노트북
 
@@ -64,13 +64,14 @@ cd ~/mad2027
 
 > ⚠️ **준비 중**: `orin/setup_orin.sh` 는 아직 main 에 없습니다. Orin 실기 확인 뒤 [PR #110](https://github.com/MAD2027/MAD2027/pull/110) 으로 들어올 예정입니다 ([#118](https://github.com/MAD2027/MAD2027/issues/118)). 그 전에는 위 마지막 줄이 `No such file or directory` 로 실패하니, Orin 설치는 담당자에게 문의하세요.
 
-설치 후에는 노트북의 컨테이너 안과 똑같이 `./mad build`, `./mad run` 을 씁니다.
+설치 후에는 노트북의 컨테이너 안과 똑같이 `./mad build`, `./mad run` 을 씁니다 (`~/mad2027` 에서).
 
 ### 센서 장치 설정 (센서를 꽂을 컴퓨터만, 처음 한 번)
 
-Orin, 그리고 센서를 직접 꽂아 시험할 우분투 노트북에서 **내 PC 터미널**(컨테이너 밖)로 실행합니다.
+Orin, 그리고 센서를 직접 꽂아 시험할 우분투 노트북에서 **내 PC 터미널**(컨테이너 밖)로 실행합니다. 저장소를 받은 뒤(노트북은 2장, Orin 은 위의 `git clone`) 실행합니다.
 
 ```bash
+cd ~/mad2027                       # 저장소 폴더
 ./mad devices                      # 라이다를 꽂지 않는 컴퓨터
 ./mad devices --lidar-iface eno1   # 라이다(Ouster) 유선 LAN 고정 IP 도 설정. LAN 이름은 ip -br link 로 확인
 ```
@@ -86,7 +87,7 @@ Orin, 그리고 센서를 직접 꽂아 시험할 우분투 노트북에서 **�
 
 ## 2. 저장소 받기와 첫 빌드 (노트북)
 
-GitHub 에 push 하려면 SSH 키를 등록합니다 (PC 마다 한 번).
+GitHub 에 push 하려면 SSH 키를 등록합니다 (PC 마다 한 번). 내 PC 터미널(윈도우는 **Ubuntu 22.04**)의 어느 폴더에서 실행해도 됩니다.
 
 ```bash
 git config --global user.name "홍길동"
@@ -116,6 +117,7 @@ echo 'export ROS_DOMAIN_ID=12' >> ~/.bashrc && source ~/.bashrc
 컨테이너에 들어가서 빌드·테스트합니다.
 
 ```bash
+cd ~/mad2027     # 내 PC 터미널, 저장소 폴더에서 시작
 ./mad dev        # 처음에는 이미지(수 GB)를 받는다. 프롬프트가 ubuntu@mad-dev:/ws$ 로 바뀌면 컨테이너 안
 ./mad build
 ./mad test       # "✅ 테스트 통과" 가 나오면 준비 끝
@@ -134,12 +136,13 @@ exit             # 컨테이너에서 나가기
 
 ```bash
 # 1) GitHub 에서 이슈를 만든다 (예: #12). Assignees 에 나를 지정
-# 2) 최신 main 에서 브랜치를 만든다. 이름은 팀/짧은설명
+# 2) 최신 main 에서 브랜치를 만든다. 이름은 팀/짧은설명 (내 PC 터미널)
+cd ~/mad2027
 git switch main && git pull
 git switch -c camera/lane-info
-# 3) 코드를 고치고 컨테이너 안에서 확인
+# 3) 코드를 고치고 컨테이너 안(/ws)에서 확인
 ./mad test camera_lane
-# 4) 커밋하고 올린다 (내 PC 터미널)
+# 4) 커밋하고 올린다 (내 PC 터미널, ~/mad2027)
 git add -A && git commit -m "camera: 차선 정보 발행 (#12)"
 git push -u origin HEAD
 # 5) 출력된 링크로 PR 을 만들고 양식을 채운다
@@ -155,6 +158,12 @@ git push -u origin HEAD
 | 컨테이너 터미널 (`./mad dev`) | `ubuntu@mad-dev:/ws$` | `./mad build`, `./mad test`, `./mad run`, `ros2 ...` |
 
 두 터미널은 같은 폴더를 보므로, PC 편집기에서 저장한 내용이 컨테이너에 바로 보입니다.
+
+**명령은 저장소 폴더에서 실행합니다.**
+
+- **내 PC 터미널**: 윈도우는 **Ubuntu 22.04** 터미널입니다 (PowerShell 이 아닙니다). 먼저 `cd ~/mad2027` 로 이동합니다. 다른 위치에 받았다면 그 폴더로 이동합니다.
+- **컨테이너 터미널**: 저장소 폴더는 `/ws` 입니다. 다른 폴더로 옮겼다면 `cd /ws` 로 돌아옵니다.
+- `not a git repository` 나 `./mad: No such file or directory` 가 나오면 폴더가 틀린 것입니다. `pwd` 로 확인합니다.
 
 ### 이슈 만들기 (1단계 자세히)
 
@@ -199,7 +208,7 @@ git branch --show-current
 팀 폴더(`src/camera` 등)에 아직 패키지가 없으면 **컨테이너 터미널**에서 먼저 만듭니다. 이름은 `팀_기능` 으로 짓습니다 (예: `camera_lane`, `gps_localization`).
 
 ```bash
-cd src/camera
+cd /ws/src/camera
 ros2 pkg create camera_lane --build-type ament_python --license Apache-2.0 --dependencies rclpy mad_interfaces
 # C++ 이면 --build-type ament_cmake --dependencies rclcpp mad_interfaces
 cd /ws
@@ -208,6 +217,7 @@ cd /ws
 고친 뒤에는 **컨테이너 터미널**에서 확인합니다.
 
 ```bash
+cd /ws
 ./mad build camera_lane      # 내 패키지와 의존 패키지만 빌드 (빠름)
 ./mad test camera_lane       # 빌드 + 테스트. "✅ 테스트 통과" 가 나와야 한다
 ./mad test                   # PR 올리기 전에 한 번은 전체 테스트 (CI 와 같은 검사)
@@ -221,9 +231,12 @@ cd /ws
 
 ### 커밋하고 올리기 (4단계 자세히)
 
-**내 PC 터미널**에서 합니다.
+**내 PC 터미널**의 저장소 폴더(`~/mad2027`)에서 합니다.
 
 ```bash
+# ⓪ 저장소 폴더로 이동
+cd ~/mad2027
+
 # ① 무엇이 바뀌었는지 확인. 올리면 안 되는 파일(개인 설정, 큰 데이터)이 없는지 본다
 git status
 git diff
@@ -264,6 +277,7 @@ PR 을 만든 뒤:
 병합한 뒤 내 PC 터미널에서 정리합니다.
 
 ```bash
+cd ~/mad2027
 git switch main
 git pull
 git branch -D camera/lane-info     # 다 쓴 로컬 브랜치 삭제 (squash 병합이라 -d 대신 -D)
@@ -278,6 +292,7 @@ git branch -D camera/lane-info     # 다 쓴 로컬 브랜치 삭제 (squash 병
 작업이 하루를 넘기면 매일 main 을 내 브랜치에 받아 둡니다. 늦게 받을수록 충돌이 커집니다.
 
 ```bash
+cd ~/mad2027                    # 내 PC 터미널
 git switch camera/lane-info     # 내 브랜치에서
 git pull origin main
 ```
@@ -288,6 +303,7 @@ git pull origin main
 2. `<<<<<<<`, `=======`, `>>>>>>>` 로 표시된 부분에서 남길 내용을 골라 정리하고, 표시 줄 세 개는 지웁니다. (VS Code 는 **Accept Current / Incoming / Both** 버튼으로 고를 수 있습니다.)
 3. 컨테이너에서 `./mad test` 로 확인한 뒤 PC 터미널에서:
    ```bash
+   cd ~/mad2027
    git add <고친 파일>
    git commit                  # 메시지는 자동으로 채워진다. 저장하고 닫기
    git push
@@ -299,7 +315,7 @@ git pull origin main
 - `main` 에는 PR 로만 병합합니다. CI(**빌드·테스트**)가 통과해야 병합할 수 있습니다. 다른 팀원 리뷰는 필수가 아닙니다.
 - 다른 팀에 보내는 토픽·메시지가 생기거나 바뀌면 PR 에 적습니다. 팀 간 메시지는 [docs/INTERFACES.md](docs/INTERFACES.md), 융합·통합 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
 - 다른 팀 폴더와 공용 영역(`src/interfaces`, `src/bringup`, `src/sim`, `src/tools`, `docker/`, `.github/`, `mad`)은 그 팀·담당자와 이야기한 뒤 고칩니다.
-- 버전 표시가 필요하면 사람이 태그를 답니다: `git tag v0.1.0 && git push origin v0.1.0`
+- 버전 표시가 필요하면 사람이 내 PC 터미널(`~/mad2027`)에서 태그를 답니다: `git tag v0.1.0 && git push origin v0.1.0`
 
 ---
 
@@ -336,7 +352,7 @@ numpy==1.26.4
 ```
 
 - `apt install`, `pip install` 을 직접 실행해서 내 컨테이너에서만 되게 하고 끝내지 않습니다. 컨테이너를 다시 열면 사라지고, CI 와 Orin 에서는 실패합니다. 시험 삼아 설치했다면 위 파일에도 꼭 적습니다.
-- 병합 전 내 PR 에서 시험할 때는 컨테이너 안에서 `rosdep install --from-paths src --ignore-src -y` 와 `pip install -r requirements.txt` 로 설치합니다.
+- 병합 전 내 PR 에서 시험할 때는 컨테이너 안 `/ws` 에서 `rosdep install --from-paths src --ignore-src -y` 와 `pip install -r requirements.txt` 로 설치합니다.
 
 ### 아두이노 (`firmware/arduino`)
 
@@ -344,6 +360,7 @@ numpy==1.26.4
 
 ```bash
 # 컨테이너 터미널에서
+cd /ws
 arduino-cli compile firmware/arduino/motor_controller                    # 컴파일 (CI 와 같은 검사)
 arduino-cli board list                                                   # 보드를 꽂고 포트 확인 (예: /dev/ttyACM0)
 arduino-cli upload -p /dev/ttyACM0 firmware/arduino/motor_controller     # 보드에 올리기
@@ -359,13 +376,13 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시�
 | `permission denied ... docker.sock` | `sudo usermod -aG docker $USER` 후 로그아웃·로그인 |
 | `./mad build` 가 "컨테이너 안에서 실행" 이라고 함 | 먼저 `./mad dev` 로 들어간다 |
 | 다른 사람 토픽이 보임 | `echo $ROS_DOMAIN_ID` 를 확인하고 내 번호로 바꾼 뒤 컨테이너를 다시 연다 |
-| rviz2 화면이 안 뜸 (우분투) | 내 PC 터미널에서 `xhost +local:` 후 `./mad dev` |
-| 이상하게 빌드가 꼬임 | 컨테이너 안에서 `rm -rf build install log` 후 `./mad build` |
+| rviz2 화면이 안 뜸 (우분투) | 내 PC 터미널에서 `xhost +local:` 후 `cd ~/mad2027 && ./mad dev` |
+| 이상하게 빌드가 꼬임 | 컨테이너 안에서 `cd /ws && rm -rf build install log` 후 `./mad build` |
 | `git push` 가 `Permission denied (publickey)` | SSH 키를 GitHub 에 등록했는지 확인하고 `ssh -T git@github.com` 으로 시험 (2장) |
 | `git push` 가 `Permission to MAD2027/MAD2027.git denied` / `Repository not found` | 저장소 초대를 받고 수락했는지 확인 |
 | `git push` 가 `rejected ... protected branch` | `main` 에서 push 한 것. `git switch -c 팀/짧은설명` 으로 브랜치를 만들어 그 브랜치로 push |
 | `git pull` 이 `divergent branches` 오류 | `git config --global pull.rebase false` 후 다시 `git pull` |
 | `git switch` 가 `Your local changes ... would be overwritten` | 고친 파일을 먼저 커밋하거나 `git stash` 로 치운 뒤 다시 (나중에 `git stash pop` 으로 꺼냄) |
-| `ros2 run` 이 `Package '...' not found` | 컨테이너 안에서 `./mad build <패키지>` 후 새 터미널을 열거나 `source install/setup.bash` |
+| `ros2 run` 이 `Package '...' not found` | 컨테이너 안에서 `./mad build <패키지>` 후 새 터미널을 열거나 `source /ws/install/setup.bash` |
 | 아두이노 업로드가 `Permission denied: /dev/ttyACM0` / 포트가 안 보임 | 보드를 다시 꽂고 `arduino-cli board list`. 그래도 없으면 컨테이너를 나갔다가 `./mad dev` 로 다시 들어간다 |
 | PR 의 **빌드·테스트** 가 ❌ | **Details** 에서 실패한 단계를 확인하고 고쳐서 같은 브랜치에 push (3장 5단계) |
