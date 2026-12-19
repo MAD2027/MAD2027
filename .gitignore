@@ -27,7 +27,7 @@ bags/
 # 개인 설정
 .env
 
-# AI 코딩 도구 개인 설정 (공용 규칙은 CLAUDE.md 에만 쓴다)
+# AI 코딩 도구 개인 설정 (공용 규칙은 AGENTS.md 에만 쓴다)
 CLAUDE.local.md
 .claude/settings.local.json
 AGENTS.override.md

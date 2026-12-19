@@ -319,7 +319,7 @@ src/bringup/             통합 런치, 노드 상태 감시, 차량 제원·센
 firmware/arduino/        아두이노 스케치
 docs/                    INTEGRATION(융합·통합 절차), INTERFACES(팀 간 메시지), DATA_RULES(시간·파라미터·녹화·지표 규칙)
 docs/plan/               41번 계획서 원문 (인지·판단·제어 통합 검증 시스템 개발 계획)
-CLAUDE.md                AI 코딩 도구 지침
+AGENTS.md / CLAUDE.md     AI 코딩 도구 지침 (본문은 AGENTS.md, CLAUDE.md 는 그 링크. src/<팀>/ 에도 같은 쌍)
 ```
 
 의존성을 추가할 때는 apt·ROS 패키지는 그 패키지의 `package.xml`, pip 패키지는 `requirements.txt` 에 `이름==버전` 으로 적습니다. main 에 병합되면 새 이미지가 만들어지고 다음 `./mad dev` 때 자동으로 받습니다.
