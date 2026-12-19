@@ -132,6 +132,8 @@ exit             # 컨테이너에서 나가기
 
 ## 3. 작업 흐름: 이슈 → 브랜치 → PR → main
 
+터미널 대신 VS Code 버튼으로 하는 방법은 [docs/VSCODE_GIT.md](docs/VSCODE_GIT.md) 를 보세요.
+
 ```bash
 # 1) GitHub 에서 이슈를 만든다 (예: #12). Assignees 에 나를 지정
 # 2) 최신 main 에서 브랜치를 만든다. 이름은 팀/짧은설명
