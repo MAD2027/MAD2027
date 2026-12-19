@@ -7,6 +7,10 @@
 
 인지 → 판단 → 제어 순서로 나눴다 (41번 계획서 1장 구조, 4.6절 센서 융합 순서).
 
+![MAD2027 토픽 흐름도](images/topic_flow.png)
+
+전체 흐름도: 실선 노드는 이미 있는 노드, 점선 노드는 아직 없는 노드다. 실선 화살표는 지금 쓰이는 토픽, 점선 화살표는 약속만 된(초안) 토픽이다. ★ 는 융합 필수 입력. 고칠 때는 `docs/images/topic_flow.py` 로 SVG 를 다시 만들고 PNG 도 함께 바꾼다.
+
 ```
 센서 드라이버 ─▶ 인지(팀별) ─────────▶ 판단(fusion) ───────────────▶ 제어 ─▶ control_driver ─▶ 아두이노
  /gps/fix …      /ego_state /gps/quality   /fusion/behavior_state         /control/cmd     │

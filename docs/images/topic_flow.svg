@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2070" height="1110" viewBox="0 0 2070 1110" font-family="'WenQuanYi Zen Hei', sans-serif">
+<defs>
+<marker id="al" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#343a40"/></marker>
+<marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#868e96"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="30" y="42" font-size="26" font-weight="800" fill="#212529" text-anchor="start">MAD2027 토픽 흐름도</text>
+<text x="310" y="42" font-size="15" font-weight="400" fill="#6c757d" text-anchor="start">docs/INTERFACES.md 기준 · 2026-12-19</text>
+<rect x="1150" y="14" width="900" height="44" rx="8" fill="#ffffff" stroke="#dee2e6"/>
+<rect x="1164" y="26" width="34" height="20" rx="4" fill="#fff" stroke="#495057" stroke-width="2"/>
+<text x="1206" y="41" font-size="13" font-weight="400" fill="#212529" text-anchor="start">구현된 노드</text>
+<rect x="1300" y="26" width="34" height="20" rx="4" fill="#fff" stroke="#495057" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1342" y="41" font-size="13" font-weight="400" fill="#212529" text-anchor="start">아직 없는 노드(약속만)</text>
+<path d="M1500,36 h40" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<text x="1548" y="41" font-size="13" font-weight="400" fill="#212529" text-anchor="start">사용 중 토픽</text>
+<path d="M1640,36 h40" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<text x="1688" y="41" font-size="13" font-weight="400" fill="#212529" text-anchor="start">초안 토픽</text>
+<text x="1770" y="41" font-size="13" font-weight="700" fill="#7b4bd1" text-anchor="start">★ 융합 필수 입력</text>
+<text x="1910" y="41" font-size="13" font-weight="400" fill="#6c757d" text-anchor="start">Hz = 발행 주기</text>
+<text x="30" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">센서·드라이버 (외부 패키지)</text>
+<text x="300" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">드라이버 토픽</text>
+<text x="575" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">인지 노드</text>
+<text x="780" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">인지 토픽</text>
+<text x="1075" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">판단</text>
+<text x="1290" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">판단 토픽</text>
+<text x="1570" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">제어</text>
+<text x="1780" y="92" font-size="15" font-weight="700" fill="#495057" text-anchor="start">제어 토픽 · 차량</text>
+<line x1="20" y1="102" x2="2050" y2="102" stroke="#dee2e6" stroke-width="1.5"/>
+<rect x="20" y="112" width="1030" height="190" rx="12" fill="#f8f9fa" stroke="none"/>
+<rect x="20" y="322" width="1030" height="190" rx="12" fill="#f8f9fa" stroke="none"/>
+<rect x="20" y="532" width="1030" height="120" rx="12" fill="#f8f9fa" stroke="none"/>
+<rect x="30" y="125" width="240" height="86" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="2"/>
+<text x="42" y="149" font-size="16" font-weight="700" fill="#212529" text-anchor="start">SMC-2000 RTK GPS</text>
+<text x="42" y="170" font-size="13" font-weight="400" fill="#495057" text-anchor="start">nmea_navsat_driver · /dev/gps</text>
+<text x="42" y="188" font-size="13" font-weight="400" fill="#495057" text-anchor="start">RTK 보정: 수신기 내장 LTE</text>
+<rect x="30" y="225" width="240" height="62" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="2"/>
+<text x="42" y="249" font-size="16" font-weight="700" fill="#212529" text-anchor="start">iAHRS IMU</text>
+<text x="42" y="270" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/dev/imu · 드라이버 GPS 팀</text>
+<rect x="300" y="120" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="141" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/gps/fix</text>
+<text x="528" y="141" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">~5Hz</text>
+<rect x="300" y="160" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="181" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/gps/vel</text>
+<text x="528" y="181" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">~5Hz</text>
+<rect x="300" y="200" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="221" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/gps/nmea_sentence</text>
+<text x="528" y="221" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">GGA 원문</text>
+<rect x="300" y="250" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="271" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/imu/data</text>
+<text x="528" y="271" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">~100Hz</text>
+<path d="M270,168.0 C290,168.0 280,136.0 298,136.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M270,168.0 C290,168.0 280,176.0 298,176.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M270,168.0 C290,168.0 280,216.0 298,216.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M270,256.0 C290,256.0 280,266.0 298,266.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="575" y="140" width="170" height="120" rx="10" fill="#e7f0ff" stroke="#3b6fd8" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="587" y="164" font-size="16" font-weight="700" fill="#212529" text-anchor="start">GPS 팀 노드</text>
+<text x="587" y="185" font-size="13" font-weight="400" fill="#495057" text-anchor="start">위치 추정·RTK 판정</text>
+<text x="587" y="203" font-size="13" font-weight="400" fill="#495057" text-anchor="start">TF map→odom</text>
+<text x="587" y="221" font-size="13" font-weight="400" fill="#495057" text-anchor="start">→base_link</text>
+<text x="587" y="239" font-size="13" font-weight="400" fill="#495057" text-anchor="start">(미구현)</text>
+<path d="M540,136.0 C560,136.0 555,200.0 573,200.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M540,176.0 C560,176.0 555,200.0 573,200.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M540,216.0 C560,216.0 555,200.0 573,200.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M540,266.0 C560,266.0 555,200.0 573,200.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="780" y="120" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="141" font-size="14" font-weight="600" fill="#212529" text-anchor="start">★ /ego_state</text>
+<text x="1023" y="141" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">20Hz</text>
+<rect x="780" y="160" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="181" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/gps/quality</text>
+<text x="1023" y="181" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">RTK·HDOP</text>
+<rect x="780" y="200" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="221" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/gps/route</text>
+<text x="1023" y="221" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">한 번 발행</text>
+<rect x="780" y="250" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6"/>
+<text x="794" y="271" font-size="14" font-weight="700" fill="#212529" text-anchor="start">/tf</text>
+<text x="1023" y="271" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">static TF 는 사용 중</text>
+<path d="M745,200.0 C765,200.0 760,136.0 778,136.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,200.0 C765,200.0 760,176.0 778,176.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,200.0 C765,200.0 760,216.0 778,216.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,200.0 C765,200.0 760,266.0 778,266.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="30" y="370" width="240" height="62" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="2"/>
+<text x="42" y="394" font-size="16" font-weight="700" fill="#212529" text-anchor="start">See3CAM_CU31</text>
+<text x="42" y="415" font-size="13" font-weight="400" fill="#495057" text-anchor="start">usb_cam · /dev/camera</text>
+<rect x="300" y="335" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="356" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/camera/image_raw</text>
+<text x="528" y="356" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">30Hz</text>
+<rect x="300" y="375" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="396" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/camera/…/compressed</text>
+<text x="528" y="396" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">녹화·앱</text>
+<rect x="300" y="415" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="436" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/camera/camera_info</text>
+<text x="528" y="436" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">30Hz</text>
+<path d="M270,401.0 C290,401.0 280,351.0 298,351.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M270,401.0 C290,401.0 280,391.0 298,391.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M270,401.0 C290,401.0 280,431.0 298,431.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="575" y="345" width="170" height="100" rx="10" fill="#e7f0ff" stroke="#3b6fd8" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="587" y="369" font-size="16" font-weight="700" fill="#212529" text-anchor="start">카메라 팀 노드</text>
+<text x="587" y="390" font-size="13" font-weight="400" fill="#495057" text-anchor="start">차선·신호등·정지선</text>
+<text x="587" y="408" font-size="13" font-weight="400" fill="#495057" text-anchor="start">(미구현)</text>
+<path d="M540,351.0 C560,351.0 555,395.0 573,395.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M540,431.0 C560,431.0 555,395.0 573,395.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="780" y="330" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="351" font-size="14" font-weight="600" fill="#212529" text-anchor="start">★ /camera/lane_info</text>
+<text x="1023" y="351" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">~30Hz</text>
+<rect x="780" y="370" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="391" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/camera/traffic_light</text>
+<rect x="780" y="410" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="431" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/camera/stop_line</text>
+<rect x="780" y="460" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="481" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/camera/debug_image/…</text>
+<text x="1023" y="481" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">→ 앱</text>
+<path d="M745,395.0 C765,395.0 760,346.0 778,346.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,395.0 C765,395.0 760,386.0 778,386.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,395.0 C765,395.0 760,426.0 778,426.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,395.0 C765,395.0 760,476.0 778,476.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="30" y="552" width="240" height="80" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="2"/>
+<text x="42" y="576" font-size="16" font-weight="700" fill="#212529" text-anchor="start">Ouster OS1-32</text>
+<text x="42" y="597" font-size="13" font-weight="400" fill="#495057" text-anchor="start">ouster_ros · 1024x20</text>
+<text x="42" y="615" font-size="13" font-weight="400" fill="#495057" text-anchor="start">lidar_link</text>
+<rect x="300" y="545" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="566" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/ouster/points</text>
+<text x="528" y="566" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">20Hz</text>
+<rect x="300" y="590" width="240" height="32" rx="16" fill="#ffffff" stroke="#868e96" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="314" y="611" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/ouster/…packets</text>
+<text x="528" y="611" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">→ 녹화</text>
+<path d="M270,592.0 C290,592.0 280,561.0 298,561.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M270,592.0 C290,592.0 280,606.0 298,606.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="575" y="545" width="170" height="80" rx="10" fill="#e7f0ff" stroke="#3b6fd8" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="587" y="569" font-size="16" font-weight="700" fill="#212529" text-anchor="start">라이다 팀 노드</text>
+<text x="587" y="590" font-size="13" font-weight="400" fill="#495057" text-anchor="start">장애물 검출</text>
+<text x="587" y="608" font-size="13" font-weight="400" fill="#495057" text-anchor="start">(미구현)</text>
+<path d="M540,561.0 C560,561.0 555,585.0 573,585.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="780" y="545" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="566" font-size="14" font-weight="600" fill="#212529" text-anchor="start">★ /lidar/obstacles</text>
+<text x="1023" y="566" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">20Hz</text>
+<rect x="780" y="590" width="255" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="794" y="611" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/lidar/points_filtered</text>
+<text x="1023" y="611" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">→ 앱</text>
+<path d="M745,585.0 C765,585.0 760,561.0 778,561.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M745,585.0 C765,585.0 760,606.0 778,606.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="1075" y="190" width="190" height="330" rx="10" fill="#f1e8ff" stroke="#7b4bd1" stroke-width="2"/>
+<text x="1087" y="214" font-size="16" font-weight="700" fill="#212529" text-anchor="start">fusion_node</text>
+<text x="1087" y="235" font-size="13" font-weight="400" fill="#495057" text-anchor="start">골격 구현 · fuse() 비어 있음</text>
+<text x="1087" y="253" font-size="13" font-weight="400" fill="#495057" text-anchor="start"></text>
+<text x="1087" y="271" font-size="13" font-weight="400" fill="#495057" text-anchor="start">입력 7개 구독</text>
+<text x="1087" y="289" font-size="13" font-weight="400" fill="#495057" text-anchor="start">★ /ego_state</text>
+<text x="1087" y="307" font-size="13" font-weight="400" fill="#495057" text-anchor="start">★ /camera/lane_info</text>
+<text x="1087" y="325" font-size="13" font-weight="400" fill="#495057" text-anchor="start">★ /lidar/obstacles</text>
+<text x="1087" y="343" font-size="13" font-weight="400" fill="#495057" text-anchor="start">  /gps/quality</text>
+<text x="1087" y="361" font-size="13" font-weight="400" fill="#495057" text-anchor="start">  /gps/route (transient_local)</text>
+<text x="1087" y="379" font-size="13" font-weight="400" fill="#495057" text-anchor="start">  /camera/traffic_light</text>
+<text x="1087" y="397" font-size="13" font-weight="400" fill="#495057" text-anchor="start">  /camera/stop_line</text>
+<text x="1087" y="415" font-size="13" font-weight="400" fill="#495057" text-anchor="start"></text>
+<text x="1087" y="433" font-size="13" font-weight="400" fill="#495057" text-anchor="start">필수 3개가 0.2 s 안에</text>
+<text x="1087" y="451" font-size="13" font-weight="400" fill="#495057" text-anchor="start">모두 들어와야 융합</text>
+<path d="M1035,136.0 C1055,136.0 1055,215 1073,215" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1035,176.0 C1055,176.0 1055,260 1073,260" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1035,216.0 C1055,216.0 1055,305 1073,305" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1035,346.0 C1055,346.0 1055,350 1073,350" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1035,386.0 C1055,386.0 1055,395 1073,395" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1035,426.0 C1055,426.0 1055,440 1073,440" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1035,561.0 C1055,561.0 1055,485 1073,485" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="1290" y="250" width="255" height="32" rx="16" fill="#ffffff" stroke="#7b4bd1" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1304" y="271" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/fusion/behavior_state</text>
+<text x="1533" y="271" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">상태 변화</text>
+<rect x="1290" y="310" width="255" height="32" rx="16" fill="#ffffff" stroke="#7b4bd1" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1304" y="331" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/planning/reference_path</text>
+<text x="1533" y="331" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">20Hz</text>
+<path d="M1265,355.0 C1285,355.0 1270,266.0 1288,266.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1265,355.0 C1285,355.0 1270,326.0 1288,326.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<text x="1290" y="370" font-size="12" font-weight="400" fill="#6c757d" text-anchor="start">w·GPS 경로 + (1−w)·차선 경로</text>
+<text x="1290" y="388" font-size="12" font-weight="400" fill="#6c757d" text-anchor="start">w 는 /gps/quality 로 정한다</text>
+<rect x="1570" y="215" width="180" height="140" rx="10" fill="#fff1e3" stroke="#d9770f" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1582" y="239" font-size="16" font-weight="700" fill="#212529" text-anchor="start">제어 팀 제어기</text>
+<text x="1582" y="260" font-size="13" font-weight="400" fill="#495057" text-anchor="start">경로 추종·속도 제어</text>
+<text x="1582" y="278" font-size="13" font-weight="400" fill="#495057" text-anchor="start">직접 구독도 함:</text>
+<text x="1582" y="296" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/ego_state, lane_info,</text>
+<text x="1582" y="314" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/lidar/obstacles</text>
+<text x="1582" y="332" font-size="13" font-weight="400" fill="#495057" text-anchor="start">(미구현)</text>
+<path d="M1545,266.0 C1565,266.0 1550,250 1568,250" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1545,326.0 C1565,326.0 1550,300 1568,300" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="1785" y="195" width="260" height="32" rx="16" fill="#ffffff" stroke="#d9770f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1799" y="216" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/control/debug</text>
+<text x="2033" y="216" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">→ 앱·지표</text>
+<rect x="1785" y="245" width="260" height="32" rx="16" fill="#ffffff" stroke="#d9770f" stroke-width="1.6"/>
+<text x="1799" y="266" font-size="14" font-weight="700" fill="#212529" text-anchor="start">/control/cmd</text>
+<text x="2033" y="266" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">≥10Hz</text>
+<path d="M1750,240 C1770,240 1765,211.0 1783,211.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1750,270 C1770,270 1765,261.0 1783,261.0" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<rect x="1785" y="380" width="260" height="70" rx="10" fill="#fff1e3" stroke="#d9770f" stroke-width="2"/>
+<text x="1797" y="404" font-size="16" font-weight="700" fill="#212529" text-anchor="start">control_driver</text>
+<text x="1797" y="425" font-size="13" font-weight="400" fill="#495057" text-anchor="start">구현됨 · 0.3 s 끊기면 정지</text>
+<path d="M1915,277 V378" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<rect x="1785" y="490" width="260" height="62" rx="10" fill="#fafafa" stroke="#495057" stroke-width="2"/>
+<text x="1797" y="514" font-size="16" font-weight="700" fill="#212529" text-anchor="start">아두이노 (조향·구동)</text>
+<text x="1797" y="535" font-size="13" font-weight="400" fill="#495057" text-anchor="start">firmware/ · 시리얼</text>
+<path d="M1915,450 V488" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<text x="1925" y="474" font-size="12" font-weight="600" fill="#495057" text-anchor="start">시리얼</text>
+<rect x="1570" y="400" width="180" height="32" rx="16" fill="#ffffff" stroke="#d9770f" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1584" y="421" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/vehicle/state</text>
+<text x="1738" y="421" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">20Hz↑</text>
+<path d="M1785,425 C1805,425 1730,416.0 1748,416.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<path d="M1660,400 V357" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<text x="1570" y="452" font-size="12" font-weight="400" fill="#6c757d" text-anchor="start">→ GPS 팀(바퀴 속도), 앱</text>
+<text x="1570" y="470" font-size="12" font-weight="400" fill="#6c757d" text-anchor="start">control_driver 발행 예정</text>
+<rect x="20" y="680" width="2030" height="410" rx="12" fill="#fbfcfd" stroke="#dee2e6"/>
+<text x="36" y="710" font-size="17" font-weight="800" fill="#2f9e5e" text-anchor="start">시스템 · 앱 · 시뮬레이션 · 기록</text>
+<rect x="30" y="735" width="240" height="56" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="42" y="759" font-size="16" font-weight="700" fill="#212529" text-anchor="start">모든 노드</text>
+<text x="42" y="780" font-size="13" font-weight="400" fill="#495057" text-anchor="start">NodeStatus 1Hz 이상</text>
+<rect x="300" y="747" width="240" height="32" rx="16" fill="#ffffff" stroke="#2f9e5e" stroke-width="1.6"/>
+<text x="314" y="768" font-size="14" font-weight="700" fill="#212529" text-anchor="start">/system/status</text>
+<text x="528" y="768" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">1Hz↑</text>
+<path d="M270,763.0 C290,763.0 280,763.0 298,763.0" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<rect x="575" y="725" width="230" height="56" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="587" y="749" font-size="16" font-weight="700" fill="#212529" text-anchor="start">system_monitor</text>
+<text x="587" y="770" font-size="13" font-weight="400" fill="#495057" text-anchor="start">노드 상태·연산 장치 자원 집계</text>
+<rect x="575" y="795" width="230" height="56" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="587" y="819" font-size="16" font-weight="700" fill="#212529" text-anchor="start">topic_monitor</text>
+<text x="587" y="840" font-size="13" font-weight="400" fill="#495057" text-anchor="start">외부 드라이버 주기 감시</text>
+<path d="M540,763.0 C560,763.0 555,753.0 573,753.0" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<path d="M575,823 H420 V781" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<text x="575" y="872" font-size="12" font-weight="400" fill="#6c757d" text-anchor="start">watched_topics.yaml 이 아직 비어 있음</text>
+<rect x="880" y="725" width="230" height="32" rx="16" fill="#ffffff" stroke="#2f9e5e" stroke-width="1.6"/>
+<text x="894" y="746" font-size="14" font-weight="700" fill="#212529" text-anchor="start">/robot_description</text>
+<text x="1098" y="746" font-size="12" font-weight="400" fill="#6c757d" text-anchor="end">한 번</text>
+<text x="880" y="775" font-size="12" font-weight="400" fill="#6c757d" text-anchor="start">통합 런치 (viewer:=true)</text>
+<rect x="1150" y="715" width="280" height="150" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="1162" y="739" font-size="16" font-weight="700" fill="#212529" text-anchor="start">앱 (Lichtblick)</text>
+<text x="1162" y="760" font-size="13" font-weight="400" fill="#495057" text-anchor="start">foxglove_bridge :8765</text>
+<text x="1162" y="778" font-size="13" font-weight="400" fill="#495057" text-anchor="start">받는 것: /robot_description,</text>
+<text x="1162" y="796" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/system/status, /ego_state,</text>
+<text x="1162" y="814" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/control/debug, 디버그 영상·점군,</text>
+<text x="1162" y="832" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/fusion/behavior_state …</text>
+<path d="M1110,741.0 C1130,741.0 1130,741 1148,741" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<rect x="1510" y="715" width="250" height="110" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="1522" y="739" font-size="16" font-weight="700" fill="#212529" text-anchor="start">mad_sim (sim_bridge)</text>
+<text x="1522" y="760" font-size="13" font-weight="400" fill="#495057" text-anchor="start">source:=sim / hil · 골격</text>
+<text x="1522" y="778" font-size="13" font-weight="400" fill="#495057" text-anchor="start">시뮬레이터 미연결</text>
+<text x="1522" y="796" font-size="13" font-weight="400" fill="#495057" text-anchor="start">센서 토픽·/vehicle/state 대체</text>
+<path d="M2045,261 H2058 V770 H1764" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<text x="1700" y="700" font-size="12" font-weight="600" fill="#495057" text-anchor="start">source:=sim 이면 /control/cmd 를 시뮬레이터가 받음</text>
+<rect x="1800" y="790" width="230" height="32" rx="16" fill="#ffffff" stroke="#2f9e5e" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1814" y="811" font-size="14" font-weight="600" fill="#212529" text-anchor="start">/sim/ground_truth</text>
+<path d="M1760,806 C1780,806 1780,806.0 1798,806.0" fill="none" stroke="#868e96" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+<rect x="30" y="925" width="260" height="86" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="42" y="949" font-size="16" font-weight="700" fill="#212529" text-anchor="start">./mad record</text>
+<text x="42" y="970" font-size="13" font-weight="400" fill="#495057" text-anchor="start">record_topics.yaml + fusion_inputs</text>
+<text x="42" y="988" font-size="13" font-weight="400" fill="#495057" text-anchor="start">→ bags/ 에 mcap (--raw: 원본)</text>
+<rect x="340" y="935" width="170" height="62" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="352" y="959" font-size="16" font-weight="700" fill="#212529" text-anchor="start">bags/*.mcap</text>
+<text x="352" y="980" font-size="13" font-weight="400" fill="#495057" text-anchor="start">MAD_BAG_DIR</text>
+<path d="M290,968.0 C315.0,968.0 315.0,966.0 338,966.0" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<rect x="560" y="925" width="270" height="86" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="572" y="949" font-size="16" font-weight="700" fill="#212529" text-anchor="start">mad_metrics</text>
+<text x="572" y="970" font-size="13" font-weight="400" fill="#495057" text-anchor="start">/control/debug, /ego_state 읽음</text>
+<text x="572" y="988" font-size="13" font-weight="400" fill="#495057" text-anchor="start">+ /sim/ground_truth 비교 예정</text>
+<path d="M510,966.0 C535.0,966.0 535.0,968.0 558,968.0" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<rect x="880" y="935" width="200" height="62" rx="10" fill="#e8f6ee" stroke="#2f9e5e" stroke-width="2"/>
+<text x="892" y="959" font-size="16" font-weight="700" fill="#212529" text-anchor="start">지표 보고서</text>
+<text x="892" y="980" font-size="13" font-weight="400" fill="#495057" text-anchor="start">CSV · JSON</text>
+<path d="M830,968.0 C855.0,968.0 855.0,966.0 878,966.0" fill="none" stroke="#343a40" stroke-width="2.2" marker-end="url(#al)"/>
+<text x="30" y="1050" font-size="14" font-weight="600" fill="#c92a2a" text-anchor="start">주의: 카메라·GPS·라이다 팀 폴더는 아직 README 만 있다. 그래서 인지 토픽과 판단 토픽은 메시지와 약속(docs/INTERFACES.md)만 있고 발행하는 노드는 없다.</text>
+<text x="30" y="1072" font-size="14" font-weight="400" fill="#495057" text-anchor="start">지금 실제로 오가는 토픽은 /control/cmd → control_driver, /system/status, /tf(static), /robot_description 이다.</text>
+</svg>
