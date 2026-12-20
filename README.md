@@ -12,6 +12,7 @@ ROS 2 Humble(Ubuntu 22.04) + Python/C++ + 아두이노 자율주행 프로젝트
 ./mad test [패키지]     빌드 후 테스트, 결과 요약
 ./mad run [이름]        실행. 기본은 전체 시스템 (mad_bringup/launch/<이름>.launch.py)
 ./mad record [이름]     공통 토픽을 bags/ 에 mcap 으로 녹화
+                        --only 토픽... 을 붙이면 적은 토픽만 녹화 (예: ./mad record test --only /gps/fix)
 ./mad check             런치 전 하드웨어 점검 (센서 연결, GPS RTK 상태 등)
 ./mad devices           센서 장치 설정 설치 (처음 한 번)
 ```
