@@ -49,7 +49,7 @@ sudo usermod -aG docker $USER
    > - 설치 후 **재부팅**하고 `wsl --update` → `wsl --list --online` 으로 `Ubuntu-22.04` 가 목록에 있는지 확인한 뒤 `wsl --install -d Ubuntu-22.04` 를 다시 실행합니다.
    > - 학교·회사 네트워크나 VPN 이 Microsoft 서버를 막으면 멈출 수 있으니 휴대폰 핫스팟으로 바꿔 보세요. BIOS 에서 가상화(Intel VT-x / AMD SVM)가 켜져 있어야 하고, 윈도우 10 은 버전 2004(빌드 19041) 이상이어야 합니다.
    > - 그래도 안 되면 Microsoft Store 에서 **Ubuntu 22.04.5 LTS** 를 직접 설치해도 됩니다.
-2. [Docker Desktop](https://www.docker.com/products/docker-desktop/) 을 설치하고 Settings → Resources → WSL Integration 에서 **Ubuntu-22.04** 를 켭니다.
+2. [Docker Desktop](https://www.docker.com/products/docker-desktop/) 을 설치하고 Settings → WSL integration 에서 **Ubuntu-22.04** 를 켭니다. (예전 버전은 Settings → Resources → WSL Integration)
 
    > ⚠️ **주의**: Settings → General → **Start Docker Desktop when you sign in to your computer** 도 켭니다. 꺼져 있으면 VS Code 가 Docker 보다 먼저 열려 개발 컨테이너 연결에 실패합니다. 이 설정은 윈도우 PC 마다 직접 켜야 합니다 (컨테이너 이미지에는 담을 수 없습니다). 로그인 직후에는 Docker 가 다 켜진 뒤 VS Code 를 여세요. Docker Desktop 이 꺼져 있으면 VS Code 가 대신 켜게 두지 말고 **시작 메뉴에서 직접** 켜세요. VS Code 가 켠 Docker 는 VS Code 창을 닫을 때 함께 꺼질 수 있습니다.
 
