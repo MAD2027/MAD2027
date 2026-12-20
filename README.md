@@ -380,6 +380,7 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시�
 | 다른 사람 토픽이 보임 | `echo $ROS_DOMAIN_ID` 를 확인하고 내 번호로 바꾼 뒤 컨테이너를 다시 연다 |
 | rviz2 화면이 안 뜸 (우분투) | 내 PC 터미널에서 `xhost +local:` 후 `cd ~/mad2027 && ./mad dev` |
 | 이상하게 빌드가 꼬임 | 컨테이너 안에서 `cd /ws && rm -rf build install log` 후 `./mad build` |
+| `git push` 가 `Invalid username or token` / `Password authentication is not supported` | GitHub 는 계정 비밀번호를 받지 않는다. `git remote -v` 로 주소 확인. SSH 주소 사용을 권장 (2장). HTTPS 를 계속 쓰면 `Password:` 칸에 토큰(PAT)을 넣는다 |
 | `git push` 가 `Permission denied (publickey)` | SSH 키를 GitHub 에 등록했는지 확인하고 `ssh -T git@github.com` 으로 시험 (2장) |
 | `git push` 가 `Permission to MAD2027/MAD2027.git denied` / `Repository not found` | 저장소 초대를 받고 수락했는지 확인 |
 | `git push` 가 `rejected ... protected branch` | `main` 에서 push 한 것. `git switch -c 팀/짧은설명` 으로 브랜치를 만들어 그 브랜치로 push |
