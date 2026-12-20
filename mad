@@ -21,6 +21,7 @@ usage() {
   ./mad record [이름]     공통 토픽을 bags/<날짜_시각>_<이름> 에 mcap 으로 녹화
                           이름은 장소_코스_속도_파라미터버전 (예: school_loop_20kmh_v3)
                           --raw 를 붙이면 원본 영상·점군도 녹화 (학습 데이터용, 필요한 구간만)
+                          --only 토픽... 은 적은 토픽만 녹화 (예: ./mad record test --only /ego_state /gps/fix, 이름은 --only 앞에)
   ./mad check [옵션]      런치 전 하드웨어 점검 (센서 고정 이름, GPS RTK 상태, IMU, 카메라, 라이다)
                           예) ./mad check --quick   ./mad check --require gps,imu
   ./mad devices [옵션]    센서 장치 설정 설치 (고정 이름, 수신 버퍼, 권한). 처음 한 번, 내 PC 터미널·Orin
@@ -171,22 +172,26 @@ cmd_run() {
 cmd_record() {
   need_ros record
   # --raw: 원본 영상·점군도 녹화 (학습 데이터용, 필요한 구간만. 41번 계획서 8.3절 3번)
-  local raw=() name=drive a
+  # --only: 뒤에 오는 인자는 모두 토픽이고, 그 토픽만 녹화 (이름은 --only 앞에)
+  local raw=() only=() only_set=false name=drive a
   for a in "$@"; do
     case "$a" in
       --raw) raw=(--raw) ;;
-      -*) echo "❌ 모르는 옵션: $a (쓸 수 있는 것: --raw)" >&2; exit 1 ;;
-      *) name=$a ;;
+      --only) only_set=true ;;
+      -*) echo "❌ 모르는 옵션: $a (쓸 수 있는 것: --raw, --only)" >&2; exit 1 ;;
+      *) if [ "$only_set" = true ]; then only+=("$a"); else name=$a; fi ;;
     esac
   done
+  [ "$only_set" = true ] && only=(--only "${only[@]}")
   # 파일 이름: 날짜_시각_이름. 이름은 장소_코스_속도_파라미터버전 으로 적는다 (예: school_loop_20kmh_v3)
   # 저장 위치: MAD_BAG_DIR (기본 bags/). Orin 은 NVMe 의 폴더로 지정한다
   local dir=${MAD_BAG_DIR:-bags}
   local out
   out=$dir/$(date +%Y%m%d_%H%M%S)_$name
   # 녹화 토픽: mad_bringup/config/record_topics.yaml + 융합 입력 + EXTRA_TOPICS(공백 구분)
-  local topics
-  mapfile -t topics < <(python3 src/bringup/mad_bringup/mad_bringup/record_topics.py "${raw[@]}")
+  local list topics
+  list=$(python3 src/bringup/mad_bringup/mad_bringup/record_topics.py "${raw[@]}" "${only[@]}") || exit 1
+  mapfile -t topics <<<"$list"
   mkdir -p "$dir"
   # 남은 용량이 100GB 아래면 경고 (41번 계획서 8.3절)
   local free_gb

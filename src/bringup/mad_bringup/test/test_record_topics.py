@@ -1,7 +1,9 @@
 import re
 from pathlib import Path
 
-from mad_bringup.record_topics import RECORD_FILE, load_groups, record_topics
+import pytest
+
+from mad_bringup.record_topics import RECORD_FILE, load_groups, main, record_topics
 
 REPO = Path(__file__).resolve().parents[4]
 
@@ -32,6 +34,19 @@ def test_raw_extra_and_dedup(tmp_path):
     assert topics[-2:] == ["/new", "/extra"]
     assert "/camera/image_raw" not in topics
     assert "/camera/image_raw" in record_topics(raw=True, inputs_file=str(inputs))
+
+
+def test_only_records_just_the_given_topics(capsys, monkeypatch):
+    monkeypatch.setenv("EXTRA_TOPICS", "/extra")
+    assert main(["--only", "/ego_state", "/gps/fix", "/ego_state"]) == 0
+    assert capsys.readouterr().out.split() == ["/ego_state", "/gps/fix"]
+
+
+@pytest.mark.parametrize("argv", [["--only"], ["--only", "ego_state"], ["--raw", "--only", "/tf"]])
+def test_only_rejects_bad_arguments(argv):
+    with pytest.raises(SystemExit) as error:
+        main(argv)
+    assert error.value.code != 0
 
 
 def test_missing_inputs_file_is_ok(tmp_path):

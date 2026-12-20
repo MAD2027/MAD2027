@@ -1,8 +1,9 @@
 """./mad record 가 녹화할 토픽 목록을 만든다 (ROS 없이 동작, 한 줄에 토픽 하나 출력).
 
-  python3 src/bringup/mad_bringup/mad_bringup/record_topics.py [--raw]
+  python3 src/bringup/mad_bringup/mad_bringup/record_topics.py [--raw | --only 토픽...]
 
-목록 = config/record_topics.yaml 의 common + drivers (+ --raw 면 raw)
+--only 를 주면 적은 토픽만 출력한다 (아래 목록과 EXTRA_TOPICS 는 넣지 않는다).
+목록 =config/record_topics.yaml 의 common + drivers (+ --raw 면 raw)
      + src/fusion/mad_fusion/config/fusion_inputs.yaml 의 입력 + 환경 변수 EXTRA_TOPICS(공백 구분). 중복은 뺀다.
 """
 
@@ -58,9 +59,18 @@ def record_topics(raw: bool = False, extra: str = "", record_file: str = RECORD_
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="./mad record 녹화 토픽 목록")
-    parser.add_argument("--raw", action="store_true", help="원본 영상·점군도 넣는다")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--raw", action="store_true", help="원본 영상·점군도 넣는다")
+    group.add_argument("--only", nargs="+", metavar="토픽", help="적은 토픽만 녹화한다")
     args = parser.parse_args(argv)
-    for topic in record_topics(args.raw, os.environ.get("EXTRA_TOPICS", "")):
+    if args.only:
+        bad = [t for t in args.only if not t.startswith("/")]
+        if bad:
+            parser.error(f"토픽은 / 로 시작해야 합니다: {' '.join(bad)}")
+        topics = list(dict.fromkeys(args.only))
+    else:
+        topics = record_topics(args.raw, os.environ.get("EXTRA_TOPICS", ""))
+    for topic in topics:
         print(topic)
     return 0
 
