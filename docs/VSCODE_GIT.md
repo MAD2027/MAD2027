@@ -19,7 +19,32 @@
 
 - **Reopen in Container 를 누르지 않은 창**에서 합니다.
 - 빌드·테스트는 같은 창의 터미널(`Ctrl`+`` ` ``)에서 `./mad dev` 로 컨테이너에 들어가 실행합니다.
-- 컨테이너 창에서는 SSH 설정에 따라 push 가 실패할 수 있습니다.
+- 컨테이너 창에서는 SSH 키가 없어 push 가 `Permission denied (publickey)` 로 실패할 수 있습니다. 컨테이너 창에서도 push 하려면 아래 설정을 합니다.
+
+### 컨테이너 창에서도 push 하기 (선택)
+
+SSH 키는 WSL 에만 있습니다. WSL 에서 `ssh-agent` 가 실행 중이면 VS Code 가 컨테이너 창에서도 그 키를 쓸 수 있게 연결해 줍니다. 키 파일은 컨테이너에 복사되지 않습니다.
+
+1. **Ubuntu 22.04** 터미널에서 `code ~/.bashrc` 로 파일을 열고 맨 끝에 붙여 넣은 뒤 저장합니다.
+   ```bash
+   # ssh-agent 자동 실행: VS Code 컨테이너 창에서 GitHub SSH 키를 쓰기 위함
+   if [ -z "$SSH_AUTH_SOCK" ]; then
+     export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
+     ssh-add -l >/dev/null 2>&1
+     if [ $? -eq 2 ]; then  # 실행 중인 agent 가 없음
+       rm -f "$SSH_AUTH_SOCK"
+       ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
+     fi
+     ssh-add -l >/dev/null 2>&1 || ssh-add -q "$HOME/.ssh/id_ed25519" </dev/null 2>/dev/null
+   fi
+   ```
+2. VS Code 창을 모두 닫고 컨테이너를 다시 엽니다.
+3. 컨테이너 창의 터미널에서 `ssh-add -l` 에 내 키가 나오고 `git fetch` 가 오류 없이 끝나면 성공입니다.
+
+- 원격 주소가 SSH(`git@github.com:...`)여야 합니다. `git remote -v` 로 확인합니다.
+- 키에 암호를 걸었다면 WSL 을 새로 켤 때마다 Ubuntu 터미널에서 `ssh-add` 를 직접 실행합니다.
+- `./mad dev` 로 들어간 컨테이너에는 적용되지 않습니다. git 은 컨테이너 밖에서 합니다.
+- 연결된 동안에는 컨테이너 안의 프로그램도 이 키로 GitHub 에 접속할 수 있습니다.
 
 ## 1. 명령어 ↔ VS Code 대응표
 
@@ -124,7 +149,7 @@ exit
 
 | 증상 | 해결 |
 |---|---|
-| `Permission denied (publickey)` | 왼쪽 아래 **WSL** 표시 확인 → 터미널에서 `ssh -T git@github.com` |
+| `Permission denied (publickey)` | 왼쪽 아래 **WSL** 표시 확인 → 터미널에서 `ssh -T git@github.com`. 컨테이너 창에서만 실패하면 [ssh-agent 설정](#컨테이너-창에서도-push-하기-선택) |
 | `protected branch` 로 거절 | `main` 에서 push 한 것. 새 브랜치를 만들고, 이미 커밋했다면 팀에 문의 |
 | 브랜치를 옮길 수 없음 | 먼저 커밋하거나 **…** → **Stash** (꺼낼 때 **Pop Stash**) |
 | `divergent branches` | 터미널에서 `git config --global pull.rebase false` |
