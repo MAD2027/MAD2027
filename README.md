@@ -67,6 +67,18 @@ sudo usermod -aG docker $USER
 
 GPU 를 컨테이너에서 쓰려면 우분투는 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) 을 설치합니다. 윈도우는 NVIDIA 드라이버와 Docker Desktop 만 있으면 됩니다. 설치되어 있으면 `./mad dev` 가 GPU 를 자동으로 연결합니다.
 
+윈도우(WSL)에서 rviz2 가 GPU 로 그려지는지 확인하려면, 컨테이너에서 `rviz2` 를 켜 둔 채 다른 컨테이너 터미널에서 실행합니다. `1` 이상이면 GPU, `0` 이면 CPU 입니다.
+
+```bash
+grep -c libd3d12 /proc/$(pgrep -x rviz2)/maps
+```
+
+내장 GPU 와 NVIDIA GPU 가 둘 다 있으면 내장 GPU 로 그릴 수 있습니다. NVIDIA 를 쓰려면 **Ubuntu 22.04** 터미널에서 아래를 실행하고 컨테이너를 새로 만듭니다 (`./mad dev` 는 모두 나갔다가 다시 실행, VS Code 는 창을 모두 닫고 다시 연 뒤 `F1` → **Dev Containers: Rebuild Container**).
+
+```bash
+echo 'export MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA' >> ~/.bashrc && source ~/.bashrc
+```
+
 ### Jetson AGX Orin (차량)
 
 Orin 은 컨테이너를 쓰지 않습니다. JetPack 6(Ubuntu 22.04)을 설치한 뒤:
@@ -395,6 +407,7 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시�
 | `./mad build` 가 "컨테이너 안에서 실행" 이라고 함 | 먼저 `./mad dev` 로 들어간다 |
 | 다른 사람 토픽이 보임 | `echo $ROS_DOMAIN_ID` 를 확인하고 내 번호로 바꾼 뒤 컨테이너를 다시 연다 |
 | rviz2 화면이 안 뜸 (우분투) | 내 PC 터미널에서 `xhost +local:` 후 `cd ~/mad2027 && ./mad dev` |
+| rviz2 가 느림 (윈도우) | CPU 로 그리는지 확인한다 (1장 NVIDIA GPU). 저장소를 최신으로 받은 뒤 컨테이너를 새로 만든다 |
 | 이상하게 빌드가 꼬임 | 컨테이너 안에서 `cd /ws && rm -rf build install log` 후 `./mad build` |
 | `git push` 가 `Invalid username or token` / `Password authentication is not supported` | GitHub 는 계정 비밀번호를 받지 않는다. `git remote -v` 로 주소 확인. SSH 주소 사용을 권장 (2장). HTTPS 를 계속 쓰면 `Password:` 칸에 토큰(PAT)을 넣는다 |
 | `git push` 가 `Permission denied (publickey)` | SSH 키를 GitHub 에 등록했는지 확인하고 `ssh -T git@github.com` 으로 시험 (2장) |

@@ -106,6 +106,9 @@ cmd_dev() {
     command -v xhost >/dev/null && xhost +local: >/dev/null 2>&1 || true
   fi
   [ -d /mnt/wslg ] && args+=(-v /mnt/wslg:/mnt/wslg -e WAYLAND_DISPLAY -e XDG_RUNTIME_DIR -e PULSE_SERVER)
+  # 윈도우(WSL): rviz2 를 GPU 로 그리는 라이브러리. 없으면 CPU 로 그린다
+  [ -d /usr/lib/wsl/lib ] && args+=(-v /usr/lib/wsl:/usr/lib/wsl:ro
+    -e LD_LIBRARY_PATH=/usr/lib/wsl/lib -e "MESA_D3D12_DEFAULT_ADAPTER_NAME=${MESA_D3D12_DEFAULT_ADAPTER_NAME:-}")
 
   # NVIDIA GPU: 드라이버와 NVIDIA Container Toolkit 이 있으면 연결
   if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 \
