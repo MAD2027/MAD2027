@@ -62,6 +62,15 @@ sudo usermod -aG docker $USER
    [wsl2]
    networkingMode=mirrored
    ```
+5. (선택) WSL 이 메모리를 너무 많이 쓰면 상한을 정합니다. 정하지 않으면 PC 메모리의 50% 까지 쓸 수 있습니다. `%UserProfile%\.wslconfig` 의 `[wsl2]` 아래에 한 줄을 넣습니다 (4번에서 만든 `[wsl2]` 가 있으면 그 아래에).
+   ```ini
+   [wsl2]
+   memory=8GB
+   ```
+
+   - 적용: 작업을 저장하고 Docker Desktop 을 종료한 뒤 PowerShell 에서 `wsl --shutdown`. 열려 있는 WSL 터미널과 컨테이너가 모두 종료됩니다.
+   - 32GB 노트북에서 VS Code C++ 색인과 빌드·테스트가 겹쳤을 때 5.3GB 까지 썼습니다. 6GB 이하로 낮추면 느려지거나 빌드가 중단될 수 있습니다.
+   - 작업이 끝난 뒤 같은 방법으로 종료하면 WSL 이 쓰던 메모리가 바로 반환됩니다.
 
 ### NVIDIA GPU 가 있는 노트북 (선택)
 
@@ -397,7 +406,7 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시�
 | rviz2 화면이 안 뜸 (우분투) | 내 PC 터미널에서 `xhost +local:` 후 `cd ~/mad2027 && ./mad dev` |
 | 이상하게 빌드가 꼬임 | 컨테이너 안에서 `cd /ws && rm -rf build install log` 후 `./mad build` |
 | `git push` 가 `Invalid username or token` / `Password authentication is not supported` | GitHub 는 계정 비밀번호를 받지 않는다. `git remote -v` 로 주소 확인. SSH 주소 사용을 권장 (2장). HTTPS 를 계속 쓰면 `Password:` 칸에 토큰(PAT)을 넣는다 |
-| `git push` 가 `Permission denied (publickey)` | SSH 키를 GitHub 에 등록했는지 확인하고 `ssh -T git@github.com` 으로 시험 (2장) |
+| `git push` 가 `Permission denied (publickey)` | SSH 키를 GitHub 에 등록했는지 확인하고 `ssh -T git@github.com` 으로 시험 (2장). VS Code 컨테이너 창에서만 실패하면 [VS Code 편](docs/VSCODE_GIT.md#컨테이너-창에서도-push-하기-선택)의 ssh-agent 설정을 한다 |
 | `git push` 가 `Permission to MAD2027/MAD2027.git denied` / `Repository not found` | 저장소 초대를 받고 수락했는지 확인 |
 | `git push` 가 `rejected ... protected branch` | `main` 에서 push 한 것. `git switch -c 팀/짧은설명` 으로 브랜치를 만들어 그 브랜치로 push |
 | `git pull` 이 `divergent branches` 오류 | `git config --global pull.rebase false` 후 다시 `git pull` |
