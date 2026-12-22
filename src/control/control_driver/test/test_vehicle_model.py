@@ -60,6 +60,8 @@ def test_ramp_limits_only_acceleration():
         {"drive_us_per_mps": -1.0},
         {"drive_deadband_us": -5.0},
         {"steer_range_us": 800.0},  # 700~2300 µs → 범위 밖
+        {"max_speed_mps": float("nan")},
+        {"drive_us_per_mps": float("inf")},
         {"drive_neutral_us": 2000.0},  # 2300 µs 까지 → 범위 밖
     ],
 )

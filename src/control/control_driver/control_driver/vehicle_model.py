@@ -57,6 +57,9 @@ class ScaleModel:
         return model
 
     def validate(self) -> None:
+        for f in fields(self):
+            if not math.isfinite(getattr(self, f.name)):  # NaN 은 아래 크기 비교를 모두 통과한다
+                raise ValueError(f"{f.name} 는 유한한 값이어야 합니다")
         if self.max_steer_rad <= 0 or self.steer_range_us <= 0:
             raise ValueError("max_steer_rad, steer_range_us 는 0 보다 커야 합니다")
         if self.drive_us_per_mps <= 0 or self.max_speed_mps <= 0 or self.max_accel_mps2 <= 0:
