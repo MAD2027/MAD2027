@@ -1,0 +1,31 @@
+from glob import glob
+
+from setuptools import find_packages, setup
+
+package_name = "@PACKAGE@"
+
+setup(
+    name=package_name,
+    version="0.1.0",
+    packages=find_packages(exclude=["test"]),
+    # 빌드할 때 install/ 로 복사할 파일. 여기에 없으면 ros2 launch 가 런치·설정을 찾지 못한다
+    data_files=[
+        ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
+        ("share/" + package_name, ["package.xml"]),
+        ("share/" + package_name + "/launch", glob("launch/*.launch.py")),
+        ("share/" + package_name + "/config", glob("config/*.yaml")),
+    ],
+    install_requires=["setuptools"],
+    zip_safe=True,
+    maintainer="maintainers",
+    maintainer_email="maintainers@example.com",
+    description="@TEAM@ 팀 패키지",
+    license="Apache-2.0",
+    tests_require=["pytest"],
+    # ros2 run @PACKAGE@ <이름> 으로 실행할 노드. "이름 = 패키지.파일:함수". 노드를 추가하면 여기에도 한 줄 추가
+    entry_points={
+        "console_scripts": [
+            "@PACKAGE@_node = @PACKAGE@.@PACKAGE@_node:main",
+        ],
+    },
+)

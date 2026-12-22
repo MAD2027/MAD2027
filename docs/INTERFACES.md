@@ -25,7 +25,7 @@
 |---|---|---|---|---|---|
 | `/gps/fix` | `sensor_msgs/NavSatFix` | nmea_navsat_driver (SMC-2000, `/dev/gps`) | GPS | 약 5Hz | 초안 |
 | `/gps/vel` | `geometry_msgs/TwistStamped` | nmea_navsat_driver | GPS | 약 5Hz | 초안 |
-| `/gps/nmea_sentence` | `nmea_msgs/Sentence` | nmea_navsat_driver (`nmea_topic_serial_reader`) | GPS, 녹화 | 문장마다 | 초안 |
+| `/gps/nmea_sentence` | `nmea_msgs/Sentence` | `mad_bringup` 의 `nmea_reader` | GPS, 녹화 | 문장마다 | 초안 |
 | `/imu/data` | `sensor_msgs/Imu` | IMU 드라이버 (iAHRS, GPS 팀 작성) | GPS | 100Hz 안팎 | 초안 |
 | `/camera/image_raw` | `sensor_msgs/Image` | usb_cam (See3CAM_CU31) | 카메라 | 30Hz | 초안 |
 | `/camera/image_raw/compressed` | `sensor_msgs/CompressedImage` | image_transport (usb_cam) | 녹화, 앱 | 30Hz | 초안 |
@@ -35,6 +35,7 @@
 
 - **RTK 보정**: SMC-2000 이 안의 USIM·LTE 로 보정 정보를 직접 받고, PC 에는 보정이 끝난 위치가 NMEA 로 들어온다 (2026 GPS 백서 2장). 그래서 ROS 에는 보정(RTCM/NTRIP) 토픽을 두지 않는다. USB-C(LTE 쪽)는 PC 가 아니라 보조배터리에 꽂는다 (PC 에 꽂으면 USIM 데이터를 써 버린다).
 - **RTK Fixed 판정**: nmea_navsat_driver 는 GGA Fix 상태 4(Fixed)·5(Float)를 `/gps/fix` 의 status 2 로 똑같이 바꾼다. 그래서 GPS 팀은 `/gps/nmea_sentence` 의 GGA 원래 값(Fix 상태, 위성 수, HDOP)으로 `GpsQuality` 를 판정하고, 원문을 녹화에 남긴다. GGA 를 못 읽을 때만 `/gps/fix` 의 σ(√covariance ≤ 0.30 m → Fixed)를 쓴다 (백서 4.5절).
+- **GGA → `GpsQuality.fix_type`**: 번호 순서가 달라 값을 그대로 넣으면 안 된다. GGA 0 → `NO_FIX`, 1 → `SPS`, 2 → `DGPS`, 4 → `RTK_FIXED`(4), 5 → `RTK_FLOAT`(3). GGA 를 읽는 함수는 `mad_bringup.hwcheck.parse_gga` 에 있다.
 - **라이다 주기**: 20Hz 로 정했다 (1024x20, 2026-12-18). 41번 계획서 8.2절의 라이다 녹화 용량(10Hz 기준)은 약 2배로 본다.
 
 ### 2. 인지 (팀 출력)
@@ -86,6 +87,8 @@
 공통 규칙:
 - 단위는 SI(m, rad, s). `header.frame_id` 를 채우고 `header.stamp` 에는 센서 측정 시각을 넣는다 (발행 시각 아님).
 - TF: `map` → `odom` → `base_link` → `camera_link` / `gps_link` / `lidar_link` / `imu_link`
+- QoS: 팀 결과는 기본값(`create_publisher(타입, 토픽, 10)`, RELIABLE)으로 발행한다. `sensor_data`(BEST_EFFORT)로 발행하면 `ros2 topic echo` 로는 보여도 융합은 받지 못한다. 센서 드라이버 토픽을 구독할 때는 `qos_profile_sensor_data` 를 쓴다.
+- 결과가 없어도(예: 장애물 0개) 빈 메시지를 주기대로 발행한다. 발행을 멈추면 융합이 입력 끊김으로 본다.
 - 융합 노드가 받는 입력은 `src/fusion/mad_fusion/config/fusion_inputs.yaml` 에도 적는다.
 
 ## 메시지를 추가하거나 바꾸는 절차

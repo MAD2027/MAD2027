@@ -300,7 +300,11 @@ def main(argv: list[str] | None = None) -> int:
     print()
     if fails:
         print(f"❌ 점검 실패: {', '.join(fails)}. 고친 뒤 다시 ./mad check")
+        print("   센서 없이 개발하는 중이면 이 점검은 필요 없습니다. fake:=true 로 실행하세요 (docs/INTEGRATION.md).")
         return 1
+    if not any(r.level == OK and r.name in REQUIRE_NAMES.values() for r in results):
+        print("⚠️  연결된 센서가 하나도 없습니다. 센서 없이 개발하려면 fake:=true 로 실행하세요 (docs/INTEGRATION.md).")
+        return 0
     print("✅ 점검 끝. 런치를 띄워도 됩니다 (⚠️ 항목은 이번 시험에 필요한 장치인지 확인).")
     return 0
 

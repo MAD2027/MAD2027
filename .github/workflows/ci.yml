@@ -41,6 +41,13 @@ jobs:
       - name: ROS 테스트
         run: ./mad test
 
+      # ./mad new 로 만든 패키지가 고치지 않아도 빌드·테스트되는지 팀마다 확인한다
+      - name: 새 패키지 템플릿
+        run: |
+          for team in camera gps lidar control; do ./mad new "$team" "${team}_ci_template"; done
+          ./mad test camera_ci_template gps_ci_template lidar_ci_template control_ci_template
+          rm -rf src/*/*_ci_template
+
       - name: 아두이노 컴파일
         run: |
           curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/v1.1.1/install.sh | BINDIR=/usr/local/bin sh -s 1.1.1

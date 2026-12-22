@@ -1,0 +1,36 @@
+"""@TEAM@ 팀 런치. 통합 런치(mad_bringup/system.launch.py)의 TEAM_LAUNCHES 에 추가하면 함께 뜬다.
+
+  ros2 launch @PACKAGE@ @TEAM@.launch.py              # 실제 센서
+  ros2 launch @PACKAGE@ @TEAM@.launch.py fake:=true   # 센서 없이 가짜 입력
+"""
+
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+
+def generate_launch_description() -> LaunchDescription:
+    config = os.path.join(get_package_share_directory("@PACKAGE@"), "config", "@TEAM@.yaml")
+    params = {name: ParameterValue(LaunchConfiguration(name), value_type=bool) for name in ("use_sim_time", "fake")}
+    real_sensor = IfCondition(  # noqa: F841 (드라이버를 추가하면 쓴다)
+        PythonExpression(["'", LaunchConfiguration("source"), "' == 'real' and '", LaunchConfiguration("fake"), "' == 'false'"])
+    )
+    return LaunchDescription(
+        [
+            # 통합 런치가 모든 팀 런치에 넘기는 인자
+            DeclareLaunchArgument("use_sim_time", default_value="false", description="true 면 /clock (rosbag 재생 시각) 사용"),
+            DeclareLaunchArgument("vehicle", default_value="scale5", description="차량: scale5 / xe26"),
+            DeclareLaunchArgument("source", default_value="real", description="센서 입력: real / sim / hil"),
+            DeclareLaunchArgument("fake", default_value="false", description="true 면 센서 없이 가짜 입력으로 실행"),
+            # TODO: 센서 드라이버를 띄우려면 아래 주석을 풀고 고친다. condition=real_sensor 는 실제 센서일 때만 띄운다는 뜻.
+            #   드라이버 패키지를 package.xml 에 <exec_depend> 로 적고, 같은 드라이버를 다른 팀 패키지가 이미 띄우면 추가하지 않는다
+@DRIVER@
+            Node(package="@PACKAGE@", executable="@PACKAGE@_node", parameters=[config, params], output="screen"),
+        ]
+    )

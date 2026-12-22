@@ -65,6 +65,7 @@ def test_system_launch_with_static_tf(monkeypatch, tmp_path):
         "vehicle",
         "only",
         "source",
+        "fake",
         "viewer",
         "viewer_port",
     ]
@@ -179,7 +180,7 @@ def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
     module = load_launch(monkeypatch, share, installed)
 
     included = included_packages(expand(module, vehicle="xe26")[1])
-    assert included["control_driver"] == {"use_sim_time": "false", "vehicle": "xe26", "source": "real"}
+    assert included["control_driver"] == {"use_sim_time": "false", "vehicle": "xe26", "source": "real", "fake": "false"}
     assert included["mad_fusion"]["vehicle"] == "xe26"
 
     included = included_packages(expand(module, use_sim_time="true")[1])
@@ -228,3 +229,26 @@ def test_source_sim_needs_mad_sim(monkeypatch, tmp_path):
     module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
     with pytest.raises(ValueError, match="mad_sim"):
         expand(module, source="sim")
+
+
+def test_unregistered_team_is_reported(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
+    monkeypatch.setattr(module, "TEAM_LAUNCHES", [("fusion", "mad_fusion", "fusion.launch.py")])
+    assert module.unregistered({"camera", "fusion"}) == {"camera"}
+    from launch.actions import LogInfo
+
+    logs = ["".join(s.text for s in a.msg) for a in expand(module, only="camera")[1] if isinstance(a, LogInfo)]
+    assert any("camera 팀 런치가 TEAM_LAUNCHES 에 없어" in text for text in logs)
+
+
+def test_fake_input_skips_hardware(monkeypatch, tmp_path):
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    installed = {}
+    for package, launch_file in [("mad_fusion", "fusion.launch.py"), ("control_driver", "control.launch.py")]:
+        (tmp_path / package / "launch").mkdir(parents=True)
+        (tmp_path / package / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
+        installed[package] = str(tmp_path / package)
+    module = load_launch(monkeypatch, share, installed)
+    included = included_packages(expand(module, fake="true")[1])
+    assert included["mad_fusion"]["fake"] == "true"
+    assert "control_driver" not in included  # 가짜 입력으로 바퀴가 돌지 않게
