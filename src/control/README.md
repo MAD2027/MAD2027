@@ -49,8 +49,25 @@ rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 
 
 - 명령이 `cmd_timeout_sec`(0.3 s) 넘게 없으면 노드가 구동을 중립으로 보낸다.
 - 노드나 USB 가 끊기면 보드가 300 ms 뒤 스스로 중립으로 세운다 (보드 워치독). 켜질 때도 중립.
+- 보드가 명령대로 움직이는 중임이 확인될 때만 가속한다. USB 미연결, 보드 워치독 동작(비상정지 포함), 상태 줄이 0.5 초 넘게 없음 중 하나면
+  중립을 보내고, 풀리면 명령이 계속 오고 있어도 0 부터 `max_accel_mps2` 로 가속한다. **풀리면 스스로 다시 출발한다**: 세워 두려면 속도 0 을 보낸다.
+- 연결 확인 중에 USB 가 빠져도 노드를 다시 띄울 필요가 없다. 2 초마다 다시 찾는다.
+- `ros2 param set` 은 검증해서 바로 적용하거나 이유와 함께 거부한다 (아래 "실행 중 값 바꾸기").
 - 속도 상한 `max_speed_mps`, 가속 제한 `max_accel_mps2`, 후진은 `allow_reverse: true` 일 때만.
 - 소프트웨어 정지는 비상정지를 대신하지 않는다. 차량에 전원 차단 스위치를 따로 둔다.
+
+### 실행 중 값 바꾸기 (`ros2 param set /control_node <이름> <값>`)
+
+차를 멈춘 상태에서 바꾼다 (`docs/DATA_RULES.md` 2장). 노드를 다시 시작하면 설정 파일 값으로 돌아간다.
+
+| 파라미터 | 멈춘 상태 | 주행 중 |
+|---|---|---|
+| 안전 한계: `max_speed_mps`, `max_accel_mps2`, `cmd_timeout_sec`, `drive_forward_max_us`, `drive_reverse_max_us`, `allow_reverse` | 시작 값 이하로만 | 낮추기만 |
+| 보정값: `steer_*`, `max_steer_rad`, `drive_us_per_mps`, `drive_deadband_us`, `drive_invert` | 적용 | 거부 |
+| `port`, `baud`, `cmd_topic`, `send_rate_hz`, `drive_neutral_us` | 거부 (다시 시작) | 거부 (다시 시작) |
+
+"주행 중" 은 노드가 0 이 아닌 속도를 내보내는 동안이다 (실제 바퀴 속도는 재지 않는다).
+안전 한계를 시작 값보다 늘리려면 설정 파일을 고치고 노드를 다시 시작한다. 범위를 벗어난 값(음수, NaN 등)도 거부한다.
 
 ### 보정 순서
 

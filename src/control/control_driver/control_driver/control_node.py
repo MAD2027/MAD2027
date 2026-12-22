@@ -6,6 +6,8 @@ ESC·서보 펄스로 바꿔 아두이노(firmware/arduino/scale5_controller)에
 안전:
 - 명령이 cmd_timeout_sec 넘게 안 오면 구동을 중립(정지)으로 보낸다. 조향은 마지막 값을 유지한다.
 - 노드가 죽으면 보드가 300 ms 뒤 스스로 중립으로 세운다 (보드 워치독).
+- 보드가 명령대로 움직이는 중임이 확인되지 않으면 (미연결, 워치독 = 1, 상태 줄 끊김) 중립을 보내고, 풀리면 0 부터 가속한다.
+- 실행 중 파라미터 변경은 검증해서 적용하거나 이유와 함께 거부한다. 안전 한계는 시작 값보다 늘릴 수 없다.
 - 급할 때는 이 노드가 아니라 차량의 비상정지(전원 차단)를 쓴다.
 
 시리얼 시각은 bag 재생과 무관하게 실제 시간(time.monotonic)으로 잰다.
@@ -13,14 +15,18 @@ ESC·서보 펄스로 바꿔 아두이노(firmware/arduino/scale5_controller)에
 
 from __future__ import annotations
 
+import math
 import os
+import termios
 import threading
 import time
+from dataclasses import asdict
 
 import rclpy
 import serial
 from ackermann_msgs.msg import AckermannDriveStamped
 from mad_interfaces.msg import NodeStatus
+from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 
 from control_driver.ports import candidate_ports
@@ -37,6 +43,22 @@ from control_driver.vehicle_model import DEFAULTS, ScaleModel
 BOOT_WAIT_S = 2.0  # 포트를 열면 아두이노가 리셋된다. 부팅을 기다린다
 HELLO_TIMEOUT_S = 3.0
 RETRY_S = 2.0
+STATUS_TIMEOUT_S = 0.5  # 상태 줄(50 ms 마다)이 이보다 오래 없으면 보드 상태를 모르는 것으로 본다
+
+# USB 가 빠지면 나는 오류들. termios.error 는 OSError 가 아니고, 다른 스레드가 닫는 중에 읽고 쓰면 TypeError 가 난다
+PORT_ERRORS = (serial.SerialException, OSError, termios.error, TypeError)
+
+# 시작할 때만 읽는 파라미터. drive_neutral_us 는 보드 워치독의 중립과 짝이고, 바꾸는 순간 정지 펄스가 바뀐다
+RESTART_PARAMS = {"port", "baud", "cmd_topic", "send_rate_hz", "drive_neutral_us"}
+# 안전 한계. 실행 중에는 시작 값 이하로만 바꾸고, 주행 중에는 낮추기만 한다
+LIMIT_PARAMS = {
+    "cmd_timeout_sec",
+    "max_speed_mps",
+    "max_accel_mps2",
+    "drive_forward_max_us",
+    "drive_reverse_max_us",
+    "allow_reverse",
+}
 
 
 class SerialLink:
@@ -57,15 +79,33 @@ class SerialLink:
     def connected(self) -> bool:
         return self.ser is not None
 
+    def fresh_status(self, now: float) -> BoardStatus | None:
+        """지금 연결에서 최근에 받은 보드 상태. 미연결이거나 상태 줄이 끊겼으면 None."""
+        status = self.status
+        if not self.connected or status is None or now - self.status_time > STATUS_TIMEOUT_S:
+            return None
+        return status
+
     def _ports(self) -> list[str]:
         return candidate_ports() if self.port_param == "auto" else [self.port_param]
 
     def _try_open(self, port: str) -> serial.Serial | None:
+        """포트를 열고 우리 보드인지 확인한다. 아니거나 도중에 USB 가 빠지면 닫고 None."""
+        ser = None
         try:
             ser = serial.Serial(port, self.baud, timeout=0.1, exclusive=True)
-        except (serial.SerialException, OSError) as e:
-            self.log.debug(f"{port} 열기 실패: {e}")
-            return None
+            if self._handshake(ser, port):
+                return ser
+        except PORT_ERRORS as e:
+            if ser is None:
+                self.log.debug(f"{port} 열기 실패: {e}")
+            else:
+                self.log.warning(f"{port} 연결 확인 중 끊김, 다시 시도합니다: {e}")
+        if ser is not None:
+            self._close(ser)
+        return None
+
+    def _handshake(self, ser: serial.Serial, port: str) -> bool:
         time.sleep(BOOT_WAIT_S)
         ser.reset_input_buffer()
         ser.write(HELLO_REQUEST.encode())
@@ -76,44 +116,54 @@ class SerialLink:
                 continue
             if version != PROTOCOL_VERSION:
                 self.log.error(f"{port}: 보드 규약 v{version}, 노드는 v{PROTOCOL_VERSION}. 스케치를 다시 올리세요")
-                break
-            return ser
-        ser.close()
-        return None
+            return version == PROTOCOL_VERSION
+        return False
+
+    @staticmethod
+    def _close(ser: serial.Serial) -> None:
+        try:
+            ser.close()
+        except PORT_ERRORS:
+            pass
+
+    def _connect(self) -> bool:
+        try:
+            ports = [p for p in self._ports() if os.path.exists(p)]
+        except OSError as e:  # 포트를 찾는 중 USB 가 빠지면 sysfs 읽기가 실패한다
+            self.log.debug(f"포트 찾기 실패: {e}")
+            return False
+        for port in ports:
+            ser = self._try_open(port)
+            if ser is not None:
+                with self.lock:
+                    self.status = None  # 이전 연결의 상태로 판단하지 않는다
+                    self.ser, self.port = ser, port
+                self.log.info(f"보드 연결: {port}")
+                return True
+        return False
 
     def _run(self) -> None:
         while not self.stop.is_set():
-            if self.ser is None:
-                for port in self._ports():
-                    if not os.path.exists(port):
-                        continue
-                    ser = self._try_open(port)
-                    if ser is not None:
-                        with self.lock:
-                            self.ser, self.port = ser, port
-                        self.log.info(f"보드 연결: {port}")
-                        break
-                else:
+            ser = self.ser  # 한 번만 읽는다: 쓰기 쪽 _drop() 이 언제든 None 으로 바꿀 수 있다
+            if ser is None:
+                if not self._connect():
                     self.stop.wait(RETRY_S)
                 continue
-            ser = self.ser
             try:
                 line = ser.readline().decode("ascii", errors="replace")
-            except (serial.SerialException, OSError, TypeError) as e:  # 닫히는 중 읽으면 TypeError
+            except PORT_ERRORS as e:
                 self._drop(f"읽기 오류: {e}")
                 continue
             status = parse_status(line)
             if status is not None:
-                self.status, self.status_time = status, time.monotonic()
+                self.status_time = time.monotonic()  # 상태보다 먼저: 새 상태를 옛 시각으로 판단하지 않게
+                self.status = status
 
     def _drop(self, why: str) -> None:
         with self.lock:
             if self.ser is not None:
                 self.log.warning(f"보드 연결 끊김 ({self.port}): {why}")
-                try:
-                    self.ser.close()
-                except (serial.SerialException, OSError):
-                    pass
+                self._close(self.ser)
             self.ser = None
 
     def write(self, line: str) -> None:
@@ -123,7 +173,7 @@ class SerialLink:
             return
         try:
             ser.write(line.encode("ascii"))
-        except (serial.SerialException, OSError) as e:
+        except PORT_ERRORS as e:
             self._drop(f"쓰기 오류: {e}")
 
     def close(self) -> None:
@@ -143,16 +193,51 @@ class ControlNode(Node):
         if rate <= 0:
             raise ValueError(f"send_rate_hz 는 0 보다 커야 합니다 (현재 {rate})")
         self.model = ScaleModel.from_dict({k: self.declare_parameter(k, v).value for k, v in DEFAULTS.items()})
+        start = {**asdict(self.model), "cmd_timeout_sec": self.cmd_timeout}
+        self.limits = {name: start[name] for name in LIMIT_PARAMS}  # 실행 중 변경의 상한 = 시작 값
 
         self.cmd_speed, self.cmd_steer, self.cmd_time = 0.0, 0.0, None
         self.speed_out, self.last_tick = 0.0, time.monotonic()
         self.link = SerialLink(port, baud, self.get_logger())
 
+        self.add_on_set_parameters_callback(self.on_set_parameters)
         self.create_subscription(AckermannDriveStamped, cmd_topic, self.on_cmd, 10)
         self.status_pub = self.create_publisher(NodeStatus, "/system/status", 10)
         self.create_timer(1.0 / rate, self.on_send)
         self.create_timer(1.0, self.publish_status)
         self.get_logger().info(f"명령 {cmd_topic} → 보드 (port={port}, {rate:g}Hz, 끊김 {self.cmd_timeout}s)")
+
+    def on_set_parameters(self, params) -> SetParametersResult:
+        """ros2 param set. 모두 받아들일 수 있을 때만 한 번에 적용하고, 아니면 아무것도 바꾸지 않는다."""
+        current = {**asdict(self.model), "cmd_timeout_sec": self.cmd_timeout}
+        changes = {p.name: p.value for p in params if p.name in current or p.name in RESTART_PARAMS}
+        try:
+            for name, value in changes.items():
+                self.check_change(name, value, current.get(name))
+            values = {**current, **changes}
+            cmd_timeout = values.pop("cmd_timeout_sec")
+            model = ScaleModel.from_dict(values)
+        except ValueError as e:
+            self.get_logger().warning(f"파라미터 변경 거부: {e}")
+            return SetParametersResult(successful=False, reason=str(e))
+        self.model, self.cmd_timeout = model, cmd_timeout
+        if changes:
+            self.get_logger().info(f"파라미터 적용: {changes}")
+        return SetParametersResult(successful=True)
+
+    def check_change(self, name: str, value, current) -> None:
+        """실행 중에 바꿔도 되는 값인지. 안 되면 ValueError."""
+        if name in RESTART_PARAMS:
+            raise ValueError(f"{name} 은(는) 실행 중에 바꿀 수 없습니다. 설정 파일을 고치고 노드를 다시 시작하세요")
+        if type(value) is not type(current):
+            raise ValueError(f"{name} 의 타입은 {type(current).__name__} 여야 합니다")
+        if name == "cmd_timeout_sec" and not (math.isfinite(value) and value > 0):
+            raise ValueError(f"cmd_timeout_sec 는 0 보다 큰 유한한 값이어야 합니다 (받은 값 {value})")
+        if name in LIMIT_PARAMS and value > self.limits[name]:
+            raise ValueError(f"{name} 은(는) 시작 값 {self.limits[name]} 보다 늘릴 수 없습니다. 설정 파일을 고치고 다시 시작하세요")
+        lowering = name in LIMIT_PARAMS and value <= current
+        if self.speed_out != 0.0 and not lowering:
+            raise ValueError(f"{name}: 주행 중에는 안전 한계를 낮추는 변경만 됩니다. 멈춘 뒤 바꾸세요")
 
     def on_cmd(self, msg: AckermannDriveStamped) -> None:
         self.cmd_speed = float(msg.drive.speed)
@@ -165,8 +250,14 @@ class ControlNode(Node):
     def on_send(self) -> None:
         now = time.monotonic()
         dt, self.last_tick = now - self.last_tick, now
-        target = self.model.limit_speed(self.cmd_speed) if self.cmd_fresh(now) else 0.0
-        self.speed_out = self.model.ramp(self.speed_out, target, dt)
+        board = self.link.fresh_status(now)
+        if board is None or board.watchdog:
+            # 바퀴가 서 있는데 speed_out 만 올라가면 풀리는 순간 급가속한다.
+            # 중립 줄은 계속 보낸다 (보드는 C 줄을 받아야 워치독을 푼다)
+            self.speed_out = 0.0
+        else:
+            target = self.model.limit_speed(self.cmd_speed) if self.cmd_fresh(now) else 0.0
+            self.speed_out = self.model.ramp(self.speed_out, target, dt)
         line = encode_command(self.model.drive_us(self.speed_out), self.model.steer_us(self.cmd_steer))
         self.link.write(line)
 
@@ -176,11 +267,11 @@ class ControlNode(Node):
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.team = "control"
         msg.node_name = self.get_name()
-        st = self.link.status
+        st = self.link.fresh_status(now)
         if not self.link.connected:
             msg.level, msg.message = NodeStatus.ERROR, "보드 미연결 (USB·스케치 확인)"
-        elif st is None or now - self.link.status_time > 0.5:
-            msg.level, msg.message = NodeStatus.WARN, f"보드 상태 줄 없음 ({self.link.port})"
+        elif st is None:
+            msg.level, msg.message = NodeStatus.WARN, f"보드 상태 줄 없음 → 정지 중 ({self.link.port})"
         elif not self.cmd_fresh(now):
             msg.level, msg.message = NodeStatus.WARN, "명령 없음 → 정지 중"
         elif st.watchdog:
