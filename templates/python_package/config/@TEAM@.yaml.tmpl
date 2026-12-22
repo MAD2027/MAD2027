@@ -1,0 +1,9 @@
+# @PACKAGE@ 노드 설정. 값을 바꾸면 노드를 다시 띄운다. 파일을 새로 추가했으면 ./mad build @PACKAGE@
+# 실수 파라미터는 소수점을 붙인다 (30 이 아니라 30.0. 정수를 주면 노드가 오류로 종료된다)
+@PACKAGE@_node:
+  ros__parameters:
+    input_topic: "@IN_TOPIC@"
+    output_topic: "@OUT_TOPIC@"
+    frame_id: "@FRAME@"        # 결과 좌표계. 메시지 정의(src/interfaces) 주석의 값과 맞춘다
+    input_timeout_sec: 1.0       # 이 시간 넘게 입력이 없으면 WARN
+    fake_rate_hz: @RATE@         # fake:=true 일 때 가짜 입력 주기

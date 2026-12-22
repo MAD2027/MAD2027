@@ -12,12 +12,13 @@
 - 자율주행 차량: ROS 2 Humble, Ubuntu 22.04, Python 3.10 (일부 C++), 아두이노
 - 차량 연산 장치: Jetson AGX Orin (arm64, 컨테이너 없이 직접 설치). 개발: 노트북(x86)의 개발 컨테이너
 - 팀 폴더: `src/camera`, `src/gps`, `src/lidar`, `src/control` + `firmware/`, `src/fusion`(4팀 공동)
-- 공용 영역: `src/interfaces`(팀 간 메시지), `src/bringup`(통합 런치·상태 감시·차량 제원), `src/sim`, `src/tools`(공통 지표), `docker/`, `orin/`, `.github/`, `mad`
+- 공용 영역: `src/interfaces`(팀 간 메시지), `src/bringup`(통합 런치·상태 감시·차량 제원), `src/sim`, `src/tools`(공통 지표), `templates/`(`./mad new` 의 틀), `docker/`, `orin/`, `.github/`, `mad`
 - 시간·파라미터 버전·녹화·지표 규칙은 `docs/DATA_RULES.md`. 디버그·판단 메시지에는 `param_version` 을 싣는다.
 
 ## 명령은 `./mad` 하나
 ```bash
 ./mad dev               # 내 PC 터미널에서: 개발 컨테이너에 들어감 (노트북 전용)
+./mad new <팀> <패키지> # 어디서나: 새 Python 패키지 만들기 (ros2 pkg create 대신 쓴다)
 ./mad build [패키지]    # 컨테이너 안·Orin: 빌드 (패키지와 의존 패키지만)
 ./mad test [패키지]     # 빌드 후 테스트, 결과 요약
 ./mad run [이름]        # mad_bringup/launch/<이름>.launch.py 실행 (기본 system)

@@ -43,6 +43,21 @@ inputs:
 
 입력을 추가하면 `fusion_node` 가 자동으로 구독하고, 끊긴 입력을 `/system/status` 로 경고합니다.
 
+### GPS 드라이버 띄우기
+
+원문을 읽는 노드와 해석하는 노드 두 개를 띄웁니다. GPS 팀 런치에도 같은 노드와 remap 을 씁니다.
+
+```bash
+ros2 run mad_bringup nmea_reader --ros-args -p port:=/dev/gps      # /dev/gps → /gps/nmea_sentence
+ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
+  -r nmea_sentence:=/gps/nmea_sentence -r fix:=/gps/fix -r vel:=/gps/vel
+```
+
+- `/gps/fix` 의 `frame_id` 는 `nmea_reader` 의 `frame_id`(기본 `gps_link`)를 따릅니다.
+- Ctrl+C 로 끌 때 `nmea_topic_driver` 가 내는 `Traceback ... KeyboardInterrupt` 는 외부 패키지의 종료 처리 때문이며 문제가 아닙니다.
+
+`nmea_navsat_driver` 의 `nmea_topic_serial_reader` 는 2.0.1 에서 첫 문장을 받고 종료되므로 쓰지 않습니다. `nmea_serial_driver` 는 원문(`/gps/nmea_sentence`)을 내지 않습니다.
+
 ## 필요한 것만 실행하기
 
 전체를 다 띄우지 않아도 됩니다. 시험하려는 것에 맞춰 고릅니다. 센서를 꽂아 시험할 때는 언제나 **장치를 모두 꽂고 → `./mad check` → 런치** 순서입니다 (런치 뒤에 꽂으면 노드끼리 포트를 다툴 수 있습니다).
@@ -51,6 +66,7 @@ inputs:
 |---|---|---|
 | 센서 하나만 (개발 중, 내 패키지) | `ros2 launch <내패키지> <내런치>.launch.py` | 내 런치에 있는 노드만 |
 | 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | GPS 팀 런치 + 상태 감시 + 센서 장착 위치 TF |
+| 센서 없이 (가짜 입력) | 위 명령 뒤에 `fake:=true` | 센서 팀 노드가 가짜 입력으로 돈다. 제어는 띄우지 않는다 (`only:=control` 로 직접 고르면 뜬다) |
 | 센서 몇 개 + 융합 | `./mad run system only:=gps,lidar,fusion` | 고른 팀 런치 + 상태 감시 + TF |
 | 전체 | `./mad run` | `TEAM_LAUNCHES` 전체 |
 | 제어만 (1/5 카) | `./mad run system only:=control` | 제어 노드 + 상태 감시 + TF. 바퀴를 띄우고 시험 (`src/control/README.md`) |
@@ -58,12 +74,12 @@ inputs:
 | 시뮬레이터 입력 | 위 명령 뒤에 `source:=sim` (차량 거동도 시뮬레이터) / `source:=hil` (액추에이터는 실물) | `mad_sim` 이 실차 드라이버와 같은 토픽으로 발행. 팀 런치는 `source` 가 `real` 이 아니면 자기 드라이버를 띄우지 않는다 |
 | 뷰어로 보기 | 위 명령 뒤에 `viewer:=true` | 차량 모델(`vehicle/<차량>.yaml` 의 차체 상자) + 뷰어 연결(`foxglove_bridge`, 포트 8765) |
 
-- `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다.
-- 팀 런치는 `use_sim_time`, `vehicle`, `source` 인자를 받습니다. 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
+- `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다. 아직 `TEAM_LAUNCHES` 에 등록하지 않은 팀은 띄우지 않고 경고합니다.
+- 팀 런치는 `use_sim_time`, `vehicle`, `source`, `fake` 인자를 받습니다 (`./mad new` 로 만든 런치에 들어 있습니다). 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
 - `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.
 - **rosbag 재생(`use_sim_time:=true`) 때는 제어를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
 - 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다.
-- 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: `ros2 run nmea_navsat_driver nmea_serial_driver --ros-args -p port:=/dev/gps -p baud:=115200`). 그때는 TF·상태 감시가 없습니다.
+- 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: 위 "GPS 드라이버 띄우기"). 그때는 TF·상태 감시가 없습니다.
 
 ### 뷰어로 보기 (41번 계획서 4.6절, 9.2절 1단계)
 
@@ -116,6 +132,8 @@ ros2 bag play bags/<날짜_시각>_school_loop_20kmh_v3 --clock --loop
 # 컨테이너 터미널 2: bag 시각으로 실행
 ./mad run system use_sim_time:=true
 ```
+
+> ⚠️ **차량이나 제어 보드가 연결된 상태에서 재생하지 않습니다.** 녹화에는 `/control/cmd` 가 들어 있어, 제어 노드가 떠 있으면(다른 터미널, 같은 ROS_DOMAIN_ID 의 다른 PC 포함) 녹화된 명령으로 **실제 바퀴가 돕니다**. `use_sim_time:=true` 는 그 런치가 제어를 띄우지 않게 할 뿐, 이미 떠 있는 제어 노드는 막지 못합니다.
 
 - 융합 로직은 `fusion_node.py` 의 `fuse()` 에서 시작해 별도 모듈로 키웁니다. 순수 계산은 ROS 없이 단위 테스트합니다.
 - 서로 다른 센서는 `header.stamp` 기준으로 맞추고, 좌표 변환은 `tf2_ros` 로 합니다.

@@ -1,0 +1,92 @@
+"""@IN_TOPIC@ 을 받아 @OUT_TOPIC@ 을 발행하는 노드.
+
+입력 콜백 → process() → 발행. 알고리즘은 logic.py 에 쓰고 여기서는 메시지만 다룬다.
+"""
+
+import rclpy
+@IMPORTS@
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+
+from @PACKAGE@.logic import judge_input
+
+# process() 를 완성하면 True 로 바꾼다. False 인 동안은 기본값을 발행하는 것이므로 상태를 WARN 으로 알린다
+PROCESS_DONE = False
+
+
+class @CLASS@(Node):
+    def __init__(self, **kwargs) -> None:
+        super().__init__("@PACKAGE@_node", **kwargs)
+        # 파라미터: 여기 적은 값은 기본값이고, 런치로 띄우면 config/@TEAM@.yaml 의 값을 쓴다
+        input_topic = self.declare_parameter("input_topic", "@IN_TOPIC@").value
+        output_topic = self.declare_parameter("output_topic", "@OUT_TOPIC@").value
+        self.frame_id = self.declare_parameter("frame_id", "@FRAME@").value
+        self.timeout = self.declare_parameter("input_timeout_sec", 1.0).value
+        self.fake = self.declare_parameter("fake", False).value
+        fake_rate_hz = self.declare_parameter("fake_rate_hz", @RATE@).value
+
+        self.last_input = None  # 마지막으로 쓸 수 있는 입력을 받은 시각
+        self.pub = self.create_publisher(@OUT_TYPE@, output_topic, 10)
+        self.status_pub = self.create_publisher(NodeStatus, "/system/status", 10)
+        self.create_timer(1.0, self.publish_status)
+        if self.fake:
+            self.get_logger().warn("가짜 입력으로 실행합니다 (fake:=true). 바퀴가 도는 차에서는 쓰지 마세요.")
+            self.create_timer(1.0 / fake_rate_hz, lambda: self.on_input(self.make_fake_input()))
+        else:
+            # 센서 드라이버는 대개 BEST_EFFORT 로 발행한다. sensor_data QoS 는 어느 쪽이든 받을 수 있다
+            self.create_subscription(@IN_TYPE@, input_topic, self.on_input, qos_profile_sensor_data)
+
+    def on_input(self, msg: @IN_TYPE@) -> None:
+        out = self.process(msg)
+        if out is None:
+            return
+        self.last_input = self.get_clock().now()
+        self.pub.publish(out)
+
+    def process(self, msg: @IN_TYPE@) -> @OUT_TYPE@ | None:
+        """입력 메시지 하나 → 출력 메시지 하나. 쓸 수 없는 입력이면 None (발행하지 않고, 입력을 받은 것으로 치지 않는다)."""
+@SKIP_INPUT@        out = @OUT_TYPE@()
+        out.header.stamp = msg.header.stamp  # 발행 시각이 아니라 입력의 측정 시각을 물려준다 (docs/DATA_RULES.md)
+        out.header.frame_id = self.frame_id
+        # TODO: msg 로 계산한 값을 out 의 필드에 넣는다. 필드 확인: ros2 interface show mad_interfaces/msg/@OUT_TYPE@
+        return out
+
+    def make_fake_input(self) -> @IN_TYPE@:
+        """센서가 없을 때 쓰는 입력. 시험하고 싶은 값을 채운다."""
+        msg = @IN_TYPE@()
+        msg.header.stamp = self.get_clock().now().to_msg()
+@FAKE_INPUT@        return msg
+
+    def publish_status(self) -> None:
+        """/system/status 에 1Hz 로 상태를 알린다 (모든 노드 공통 규칙)."""
+        age = None
+        if self.last_input is not None:
+            age = (self.get_clock().now() - self.last_input).nanoseconds / 1e9
+        ok, text = judge_input(age, self.timeout)
+        msg = NodeStatus()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.team = "@TEAM@"
+        msg.node_name = self.get_name()
+        if self.fake:
+            text = f"가짜 입력 사용 중: {text}"
+        if not PROCESS_DONE:
+            text = f"process() 미구현, 기본값 발행 중: {text}"
+        msg.level = NodeStatus.OK if ok and PROCESS_DONE and not self.fake else NodeStatus.WARN
+        msg.message = text
+        self.status_pub.publish(msg)
+
+
+def main() -> None:
+    rclpy.init()
+    node = @CLASS@()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

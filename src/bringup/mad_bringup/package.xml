@@ -18,6 +18,8 @@
 
   <!-- 센서 드라이버 (외부 패키지). 통합 런치·녹화가 쓰므로 개발 이미지·CI·Orin 에 미리 설치한다.
        팀이 다른 드라이버로 바꾸면 여기를 고친다. iAHRS IMU 는 ROS 2 공식 배포 드라이버가 없어 팀 패키지로 만든다 -->
+  <exec_depend>nmea_msgs</exec_depend>
+  <exec_depend>python3-serial</exec_depend>  <!-- nmea_reader -->
   <exec_depend>nmea_navsat_driver</exec_depend>  <!-- GPS (u-blox NMEA, /dev/gps) -->
   <exec_depend>ouster_ros</exec_depend>  <!-- 라이다 Ouster OS1-32 (원시 패킷 녹화·재생 포함) -->
   <exec_depend>usb_cam</exec_depend>  <!-- 카메라 See3CAM_CU31 (UYVY) -->

@@ -8,12 +8,15 @@ cd "$(dirname "$(readlink -f "$0")")"
 IMAGE=ghcr.io/mad2027/mad-dev:humble
 CONTAINER=mad-dev
 ROS_DISTRO=${ROS_DISTRO:-humble}
+SHELL_PREFIX=${AMENT_PREFIX_PATH:-}  # 이 명령을 실행한 터미널이 알고 있는 패키지 경로
 
 usage() {
   cat <<'EOF'
 사용법: ./mad <명령> [인자]
 
   ./mad dev               개발 컨테이너에 들어간다 (노트북 전용, 이미 떠 있으면 그 안으로)
+  ./mad new <팀> <패키지> 새 팀 패키지 만들기. 바로 빌드·테스트·실행되는 노드·런치·설정·테스트가 들어 있다
+                          예) ./mad new camera camera_lane
   ./mad build [패키지]    빌드. 패키지를 주면 그 패키지와 의존 패키지만
   ./mad test [패키지]     빌드 후 테스트하고 결과를 요약
   ./mad run [이름] [인자] 실행. 기본은 system (mad_bringup/launch/<이름>.launch.py)
@@ -28,7 +31,7 @@ usage() {
                           예) ./mad devices --lidar-iface eno1   (라이다 유선 LAN 고정 IP 도 설정)
 
 dev·devices 는 내 PC 터미널(또는 Orin)에서, build·test·run·record 는 컨테이너 안이나 Orin 에서,
-check 는 어디서나 실행한다.
+new·check 는 어디서나 실행한다.
 EOF
 }
 
@@ -77,15 +80,36 @@ cmd_dev() {
   local tty=(-i)
   [ -t 0 ] && tty=(-it)
 
-  # 이미 떠 있으면 그 안으로 들어간다
+  if [ -z "${ROS_DOMAIN_ID:-}" ]; then
+    echo "⚠️  ROS_DOMAIN_ID 가 없어 0(실제 차량용)으로 시작합니다. 내 번호를 정하세요 (README 2장)." >&2
+  fi
+
+  # 이미 떠 있으면 그 안으로 들어간다. 다른 폴더의 컨테이너면 엉뚱한 코드를 빌드하게 되므로 멈춘다
   if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
+    local mounted
+    # 연결 경로(.Mounts)는 윈도우 Docker Desktop 이 다르게 표시할 수 있어 띄울 때 붙인 표지로 확인한다
+    mounted=$(docker inspect -f '{{index .Config.Labels "mad.workspace"}}' "$CONTAINER")
+    if [ -n "$mounted" ] && [ "$mounted" != "$PWD" ]; then
+      echo "❌ 다른 폴더의 개발 컨테이너가 떠 있습니다: $mounted (지금 폴더: $PWD)" >&2
+      echo "   그 컨테이너 터미널에서 모두 exit 로 나온 뒤 다시 ./mad dev 를 실행하세요." >&2
+      exit 1
+    fi
     exec docker exec "${tty[@]}" -w /ws "$CONTAINER" "${@:-bash}"
   fi
 
   # 최신 이미지를 받는다. 인터넷이 없으면 가지고 있는 이미지를 쓰고, 그것도 없으면 직접 만든다.
   echo "개발 이미지 확인 중: $IMAGE"
-  if ! docker pull -q "$IMAGE" >/dev/null 2>&1; then
-    if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  local have=false pulled=true
+  docker image inspect "$IMAGE" >/dev/null 2>&1 && have=true
+  if [ "$have" = true ]; then
+    echo "  새 이미지가 있으면 받는 데 몇 분 걸릴 수 있습니다."
+    docker pull -q "$IMAGE" >/dev/null 2>&1 || pulled=false
+  else
+    echo "  처음에는 수 GB 를 받습니다. 진행 상황이 아래에 나옵니다."
+    docker pull "$IMAGE" || pulled=false
+  fi
+  if [ "$pulled" = false ]; then
+    if [ "$have" = true ]; then
       echo "⚠️  최신 이미지를 받지 못해 가지고 있는 이미지로 시작합니다." >&2
     else
       echo "이미지를 받지 못해 직접 만듭니다 (처음 한 번, 수십 분 걸림)." >&2
@@ -94,6 +118,7 @@ cmd_dev() {
   fi
 
   local args=(--rm "${tty[@]}" --name "$CONTAINER" --hostname "$CONTAINER"
+    --label "mad.workspace=$PWD"
     --network host --ipc host
     -v "$PWD:/ws" -w /ws
     -e "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}"
@@ -119,23 +144,66 @@ cmd_dev() {
   exec docker run "${args[@]}" "$IMAGE" "${@:-bash}"
 }
 
-cmd_build() {
-  need_ros build
+cmd_new() {
+  exec python3 templates/new_package.py "$@"
+}
+
+# 패키지 이름 오타를 바로 알려 준다
+check_packages() {
+  local known p
+  known=$(colcon list --names-only)
+  for p in "$@"; do
+    if ! grep -qx -- "$p" <<<"$known"; then
+      echo "❌ 없는 패키지: $p" >&2
+      echo "   있는 패키지: $(sort <<<"$known" | xargs)" >&2
+      echo "   새로 만들려면: ./mad new <팀> <패키지>" >&2
+      exit 1
+    fi
+  done
+}
+
+# 새 패키지를 빌드해도 이미 열린 터미널의 ros2 명령은 그 패키지를 모른다
+hint_source() {
+  local d
+  for d in install/*/share/ament_index; do
+    [ -d "$d" ] || continue
+    d=$PWD/${d%/share/ament_index}
+    if [[ ":$SHELL_PREFIX:" != *":$d:"* ]]; then
+      echo "ℹ️  새로 빌드한 패키지가 있습니다. ros2 run/launch 를 쓰려면 이 터미널에서 한 번: source $PWD/install/setup.bash"
+      return
+    fi
+  done
+}
+
+build_packages() {
+  need_ros "$1"
+  shift
+  [ $# -gt 0 ] && check_packages "$@"
   local sel=()
   [ $# -gt 0 ] && sel=(--packages-up-to "$@")
   # C++ 패키지(라이다 드라이버 등)는 Release 로 빌드한다 (MAD_BUILD_TYPE=Debug 로 바꿀 수 있음)
   colcon build --symlink-install "${sel[@]}" --cmake-args "-DCMAKE_BUILD_TYPE=${MAD_BUILD_TYPE:-Release}"
 }
 
+cmd_build() {
+  build_packages build "$@"
+  hint_source
+}
+
 cmd_test() {
-  cmd_build "$@"
-  local sel=()
+  build_packages test "$@"
+  local sel=() ok=true p
   [ $# -gt 0 ] && sel=(--packages-select "$@")
-  colcon test "${sel[@]}"
+  # import·문법 오류로 테스트를 시작하지 못하면 colcon test 자체가 실패한다. 그때도 결과를 보여 준다
+  if ! colcon test "${sel[@]}"; then
+    ok=false
+    echo
+    echo "── 테스트를 시작하지 못한 원인 ──"
+    grep -HE '^(E  |ERROR )' log/latest_test/*/stdout.log || echo "log/latest_test/<패키지>/stdout_stderr.log 를 확인하세요."
+  fi
   echo
   echo "── 테스트 결과 ──"
   # 패키지를 주면 그 패키지의 결과만 본다 (다른 패키지의 지난 결과가 섞이지 않도록)
-  local ok=true p
   if [ $# -eq 0 ]; then
     colcon test-result --verbose || ok=false
   else
@@ -145,6 +213,7 @@ cmd_test() {
   fi
   if [ "$ok" = true ]; then
     echo "✅ 테스트 통과"
+    hint_source
   else
     echo "❌ 실패한 테스트가 있습니다. 위의 내용을 확인하세요 (자세한 기록: log/latest_test)." >&2
     exit 1
@@ -222,7 +291,7 @@ cmd_check() {
 }
 
 case "${1:-}" in
-  dev | build | test | run | record | check | devices)
+  dev | new | build | test | run | record | check | devices)
     c=$1
     shift
     "cmd_$c" "$@"

@@ -27,6 +27,7 @@ setup(
         "console_scripts": [
             "system_monitor = mad_bringup.system_monitor:main",
             "topic_monitor = mad_bringup.topic_monitor:main",
+            "nmea_reader = mad_bringup.nmea_reader:main",
         ],
     },
 )

@@ -1,0 +1,12 @@
+"""계산만 하는 함수 (ROS 의존성 없음 → 단위 테스트가 쉽다). 인지·판단 알고리즘은 여기에 작성한다."""
+
+from __future__ import annotations
+
+
+def judge_input(age_sec: float | None, timeout_sec: float) -> tuple[bool, str]:
+    """마지막 입력 이후 지난 시간 → (정상 여부, 상태 문구). 한 번도 못 받았으면 age_sec 은 None."""
+    if age_sec is None:
+        return False, "입력 없음"
+    if age_sec > timeout_sec:
+        return False, f"입력 끊김 ({age_sec:.1f} s)"
+    return True, "정상"

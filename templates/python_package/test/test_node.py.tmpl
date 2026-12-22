@@ -1,0 +1,45 @@
+"""노드를 실제로 만들어 본다. 메시지 필드 오타, import 누락처럼 실행해야 드러나는 실수를 잡는다."""
+
+import importlib
+import re
+from pathlib import Path
+
+import pytest
+import rclpy
+from rclpy.parameter import Parameter
+
+from @PACKAGE@.@PACKAGE@_node import @CLASS@
+
+PKG = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def node():
+    # 실제 설정 파일로 띄운다 (실수 자리에 정수를 쓰면 여기서 실패한다)
+    rclpy.init(args=["--ros-args", "--params-file", str(PKG / "config" / "@TEAM@.yaml")])
+    node = @CLASS@(parameter_overrides=[Parameter("fake", value=True)])
+    yield node
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+def test_process_keeps_stamp_and_frame(node):
+    msg = node.make_fake_input()
+    out = node.process(msg)
+    assert out.header.stamp == msg.header.stamp  # 입력의 측정 시각을 물려준다
+    assert out.header.frame_id == "@FRAME@"
+
+
+def test_node_publishes(node):
+    node.on_input(node.make_fake_input())
+    node.publish_status()
+
+
+def test_entry_points():
+    """setup.py 에 적은 노드를 불러올 수 있고, *_node.py 가 빠짐없이 적혀 있는지 확인한다."""
+    listed = re.findall(r"=\s*(@PACKAGE@\.[\w.]+):(\w+)", (PKG / "setup.py").read_text(encoding="utf-8"))
+    for module, function in listed:
+        assert callable(getattr(importlib.import_module(module), function))
+    files = {f"@PACKAGE@.{p.stem}" for p in (PKG / "@PACKAGE@").glob("*_node.py")}
+    missing = files - {module for module, _ in listed}
+    assert not missing, f"setup.py 의 entry_points 에 추가하세요: {missing}"

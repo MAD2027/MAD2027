@@ -8,6 +8,7 @@ ROS 2 Humble(Ubuntu 22.04) + Python/C++ + 아두이노 자율주행 프로젝트
 
 ```
 ./mad dev               개발 컨테이너에 들어간다 (노트북, 내 PC 터미널에서)
+./mad new <팀> <패키지> 새 팀 패키지 만들기 (노드·런치·설정·테스트가 들어 있어 바로 실행된다)
 ./mad build [패키지]    빌드 (패키지를 주면 그 패키지와 의존 패키지만)
 ./mad test [패키지]     빌드 후 테스트, 결과 요약
 ./mad run [이름]        실행. 기본은 전체 시스템 (mad_bringup/launch/<이름>.launch.py)
@@ -17,7 +18,7 @@ ROS 2 Humble(Ubuntu 22.04) + Python/C++ + 아두이노 자율주행 프로젝트
 ./mad devices           센서 장치 설정 설치 (처음 한 번)
 ```
 
-`dev`·`devices` 는 내 PC 터미널(또는 Orin)에서, `check` 는 어디서나, 나머지는 컨테이너 안이나 Orin 에서 실행합니다. 잘못된 곳에서 실행하면 어디서 하라고 알려 줍니다.
+`dev`·`devices` 는 내 PC 터미널(또는 Orin)에서, `new`·`check` 는 어디서나, 나머지는 컨테이너 안이나 Orin 에서 실행합니다. 잘못된 곳에서 실행하면 어디서 하라고 알려 줍니다.
 
 ---
 
@@ -157,7 +158,7 @@ cd ~/mad2027     # 내 PC 터미널, 저장소 폴더에서 시작
 ./mad dev        # 처음에는 이미지(수 GB)를 받는다. 프롬프트가 ubuntu@mad-dev:/ws$ 로 바뀌면 컨테이너 안
 ./mad build
 ./mad test       # "✅ 테스트 통과" 가 나오면 준비 끝
-./mad run        # 전체 시스템 실행 (Ctrl+C 로 종료)
+./mad run        # 전체 시스템 실행 (Ctrl+C 로 종료). 센서·보드가 없으면 "보드 미연결", "입력 없음/지연" 이 계속 나오는 것이 정상
 exit             # 컨테이너에서 나가기
 ```
 
@@ -235,7 +236,7 @@ git switch -c camera/lane-info
 git branch --show-current
 ```
 
-- **이름 규칙**: `팀/짧은설명`. 팀은 `camera`, `gps`, `lidar`, `control`, `fusion` 중 하나, 설명은 영어 소문자와 `-` 로 짧게 씁니다. 예: `gps/ntrip-reconnect`, `control/pid-gain`. 이슈 번호는 브랜치 이름이 아니라 커밋 메시지(`... (#12)`)에 씁니다.
+- **이름 규칙**: `팀/짧은설명`. 팀은 `camera`, `gps`, `lidar`, `control`, `fusion` 중 하나(공용 영역은 `shared`), 설명은 영어 소문자와 `-` 로 짧게 씁니다. 예: `gps/ntrip-reconnect`, `control/pid-gain`. 이슈 번호는 브랜치 이름이 아니라 커밋 메시지(`... (#12)`)에 씁니다.
 - 브랜치는 **내 PC 에만** 만들어집니다. GitHub 에는 4단계 `git push -u origin HEAD` 를 할 때 올라갑니다.
 - ②에서 바꾼 파일이 남아 있다고 나오면, 이전 작업을 먼저 커밋하거나 `git stash` 로 치워 둔 뒤 진행합니다. 잘 모르겠으면 팀원에게 묻습니다.
 - 이미 만든 브랜치로 돌아갈 때는 `-c` 없이 `git switch camera/lane-info` 입니다.
@@ -243,14 +244,41 @@ git branch --show-current
 
 ### 코드 고치고 확인하기 (3단계 자세히)
 
-팀 폴더(`src/camera` 등)에 아직 패키지가 없으면 **컨테이너 터미널**에서 먼저 만듭니다. 이름은 `팀_기능` 으로 짓습니다 (예: `camera_lane`, `gps_localization`).
+#### 새 패키지 만들기
+
+팀 폴더(`src/camera` 등)에 아직 패키지가 없으면 먼저 만듭니다. 이름은 `팀_기능` 으로 짓습니다 (예: `camera_lane`, `gps_localization`).
 
 ```bash
-cd /ws/src/camera
-ros2 pkg create camera_lane --build-type ament_python --license Apache-2.0 --dependencies rclpy mad_interfaces
-# C++ 이면 --build-type ament_cmake --dependencies rclcpp mad_interfaces
-cd /ws
+# 컨테이너 터미널 (/ws)
+./mad new camera camera_lane
+./mad test camera_lane                                 # 만든 그대로 "✅ 테스트 통과" 가 나온다
+source /ws/install/setup.bash                          # 새 패키지를 처음 빌드한 터미널에서 한 번
+ros2 launch camera_lane camera.launch.py fake:=true    # 센서 없이 가짜 입력으로 실행
+ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터미널에서 확인
 ```
+
+만들어진 파일 중 고칠 곳은 아래와 같습니다 (`src/camera/camera_lane/` 기준).
+
+| 파일 | 하는 일 |
+|---|---|
+| `camera_lane/logic.py` | 계산. ROS 없이 테스트할 수 있게 여기에 알고리즘을 쓴다 |
+| `camera_lane/camera_lane_node.py` | 노드. `process()` 의 TODO 에서 결과 메시지를 채우고, 완성하면 `PROCESS_DONE` 을 `True` 로 바꾼다 (그 전에는 상태가 WARN) |
+| `config/camera.yaml` | 토픽 이름, 좌표계 등 파라미터. 실수는 `30` 이 아니라 `30.0` 으로 쓴다 |
+| `launch/camera.launch.py` | 런치. 센서 드라이버는 여기에 추가한다 |
+| `test/` | 테스트. `test_node.py` 는 메시지 필드 오타처럼 실행해야 드러나는 실수를 잡는다. `if` 로 갈라지는 곳은 경우마다 테스트를 추가한다 |
+| `setup.py`, `package.xml` | 설치할 파일과 노드 이름, 의존성 |
+
+- **노드를 하나 더 만들 때**: `camera_lane/새노드.py` 를 만들고 `setup.py` 의 `entry_points` 에 `"새노드 = camera_lane.새노드:main",` 을 추가한 뒤 `./mad build camera_lane`. 빠뜨리면 `ros2 run` 이 `No executable found` 라고 합니다.
+- **메시지 필드 보기**: `ros2 interface show mad_interfaces/msg/LaneInfo`. 배열 안의 메시지는 직접 봅니다 (`.../Obstacle`).
+- **C++ 패키지**: `cd /ws/src/lidar && ros2 pkg create lidar_filter --build-type ament_cmake --license Apache-2.0 --dependencies rclcpp mad_interfaces`. `src/filter_node.cpp` 를 만들고 `CMakeLists.txt` 의 `ament_package()` 위에 추가합니다.
+  ```cmake
+  add_executable(filter_node src/filter_node.cpp)
+  ament_target_dependencies(filter_node rclcpp mad_interfaces)
+  install(TARGETS filter_node DESTINATION lib/${PROJECT_NAME})
+  ```
+  테스트의 `uncrustify` 형식 오류는 `ament_uncrustify --reformat src/lidar/lidar_filter` 로 자동 정리합니다.
+- `ros2 pkg create` 로 만든 Python 패키지에는 이 저장소와 기준이 다른 형식 검사(`test_flake8.py`, `test_pep257.py`, `test_copyright.py`)가 들어 있어 `./mad test` 가 실패할 수 있습니다. Python 은 `./mad new` 를 쓰세요.
+- **패키지를 지우거나 이름을 바꿨을 때**: `rm -rf build/<옛이름> install/<옛이름>` 도 해야 이전 결과가 남지 않습니다.
 
 고친 뒤에는 **컨테이너 터미널**에서 확인합니다.
 
@@ -262,9 +290,9 @@ cd /ws
 ```
 
 - 실패하면 `❌` 위에 출력된 내용을 읽습니다. 자세한 기록은 `log/latest_test` 에 있습니다.
-- 새로 만든 노드를 직접 돌려 보려면 `ros2 run camera_lane <노드이름>`, 다른 터미널에서 `ros2 topic list`, `ros2 topic echo <토픽>` 으로 확인합니다.
-- 센서를 꽂아 시험할 때는 먼저 `./mad check` 로 연결을 확인하고 런치를 띄웁니다. 특정 팀 것만 띄우려면 `./mad run system only:=gps` (자세히는 [docs/INTEGRATION.md](docs/INTEGRATION.md) "필요한 것만 실행하기").
-- 전체 시스템에 넣을 준비가 되면 `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 내 런치를 한 줄 추가하는 PR 을 따로 올립니다. 자세한 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
+- 새로 만든 노드를 직접 돌려 보려면 `ros2 run camera_lane <노드이름>` (처음 빌드한 터미널이면 먼저 `source /ws/install/setup.bash`), 다른 터미널에서 `ros2 topic list`, `ros2 topic echo <토픽>` 으로 확인합니다.
+- 센서를 꽂아 시험할 때는 먼저 `./mad check` 로 연결을 확인하고 런치를 띄웁니다. 센서가 없으면 `fake:=true` 를 붙입니다. 특정 팀 것만 띄우려면 `./mad run system only:=gps` (`TEAM_LAUNCHES` 에 등록한 뒤부터. 자세히는 [docs/INTEGRATION.md](docs/INTEGRATION.md) "필요한 것만 실행하기").
+- 전체 시스템에 넣을 준비가 되면 `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 내 런치를 한 줄 추가하는 PR 을 따로 올립니다 (패키지 PR 이 병합된 다음에). 자세한 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
 - 테스트를 지우거나 건너뛰게 만들어서 통과시키지 않습니다.
 
 ### 커밋하고 올리기 (4단계 자세히)
@@ -335,10 +363,10 @@ git switch camera/lane-info     # 내 브랜치에서
 git pull origin main
 ```
 
-`CONFLICT (content): Merge conflict in <파일>` 이 나오면:
+`CONFLICT (content): Merge conflict in <파일>` (한국어 우분투는 `충돌 (내용)`) 이 나오면:
 
-1. `git status` 에서 `both modified` 로 표시된 파일을 엽니다.
-2. `<<<<<<<`, `=======`, `>>>>>>>` 로 표시된 부분에서 남길 내용을 골라 정리하고, 표시 줄 세 개는 지웁니다. (VS Code 는 **Accept Current / Incoming / Both** 버튼으로 고를 수 있습니다.)
+1. `git status` 에서 `both modified`(`양쪽에서 수정`) 로 표시된 파일을 엽니다.
+2. `<<<<<<<`, `=======`, `>>>>>>>` 로 표시된 부분에서 남길 내용을 골라 정리하고, 표시 줄 세 개는 지웁니다. `=======` 위가 내 것, 아래가 main 것입니다. 표시 줄이 남아 있으면 테스트가 `SyntaxError` 로 실패합니다. (VS Code 는 **Accept Current / Incoming / Both** 버튼으로 고를 수 있습니다.)
 3. 컨테이너에서 `./mad test` 로 확인한 뒤 PC 터미널에서:
    ```bash
    cd ~/mad2027
@@ -362,6 +390,7 @@ git pull origin main
 ```
 mad                      유일한 명령 스크립트
 docker/Dockerfile        노트북용 개발 이미지 (GitHub 이 만들어 ghcr.io/mad2027/mad-dev:humble 에 올림)
+templates/               ./mad new 가 쓰는 패키지 틀
 orin/setup_orin.sh       Orin 설치 스크립트 (준비 중, #110)
 requirements.txt         pip 패키지 (버전 고정, 노트북·Orin 공통)
 src/camera|gps|lidar|control/   팀별 ROS 2 패키지
@@ -381,14 +410,19 @@ AGENTS.md / CLAUDE.md     AI 코딩 도구 지침 (본문은 AGENTS.md, CLAUDE.m
 ```xml
 <!-- 예: src/camera/camera_lane/package.xml -->
 <depend>cv_bridge</depend>          <!-- ROS 패키지: ros-humble- 를 뺀 이름 -->
+<depend>sensor_msgs</depend>
 <exec_depend>python3-opencv</exec_depend>  <!-- apt 패키지: rosdep 이름 -->
+<exec_depend>python3-numpy</exec_depend>
 ```
 
 ```text
-# 예: requirements.txt
-numpy==1.26.4
+# 예: requirements.txt (apt·ROS 에 없는 것만)
+ultralytics==8.3.40
 ```
 
+- OpenCV, cv_bridge, numpy 는 개발 이미지에 이미 있습니다. `package.xml` 에 적기만 하면 됩니다. pip 로 `opencv-python` 이나 `numpy` 를 설치하면 cv_bridge 와 버전이 맞지 않아 깨질 수 있습니다. 이들을 함께 끌고 오는 pip 패키지를 추가할 때는 설치 후 `cv_bridge` 가 동작하는지 확인합니다.
+- `package.xml` 에 적을 이름은 컨테이너에서 `rosdep resolve python3-opencv` 처럼 확인합니다. 오류 없이 설치할 apt 패키지가 나오면 맞는 이름입니다.
+- 의존성을 빠뜨려도 내 컨테이너와 CI 에서는 다른 패키지 덕분에 통과할 수 있습니다. 코드에서 `import` 하는 것은 모두 적었는지 직접 확인합니다.
 - `apt install`, `pip install` 을 직접 실행해서 내 컨테이너에서만 되게 하고 끝내지 않습니다. 컨테이너를 다시 열면 사라지고, CI 와 Orin 에서는 실패합니다. 시험 삼아 설치했다면 위 파일에도 꼭 적습니다.
 - 병합 전 내 PR 에서 시험할 때는 컨테이너 안 `/ws` 에서 `rosdep install --from-paths src --ignore-src -y` 와 `pip install -r requirements.txt` 로 설치합니다.
 
@@ -425,5 +459,10 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시�
 | `git pull` 이 `divergent branches` 오류 | `git config --global pull.rebase false` 후 다시 `git pull` |
 | `git switch` 가 `Your local changes ... would be overwritten` | 고친 파일을 먼저 커밋하거나 `git stash` 로 치운 뒤 다시 (나중에 `git stash pop` 으로 꺼냄) |
 | `ros2 run` 이 `Package '...' not found` | 컨테이너 안에서 `./mad build <패키지>` 후 새 터미널을 열거나 `source /ws/install/setup.bash` |
+| `ros2 run` 이 `No executable found` | `setup.py` 의 `entry_points`(C++ 은 `CMakeLists.txt` 의 `install(TARGETS ...)`)에 노드를 추가하고 `./mad build <패키지>` (3장 "새 패키지 만들기") |
+| `ros2 launch` 가 `file '...launch.py' was not found in the share directory` | `setup.py` 의 `data_files` 에 `launch/*.launch.py` 가 있는지 확인하고 `./mad build <패키지>` |
+| 노드가 `InvalidParameterTypeException ... expecting type 'DOUBLE'` 로 종료 | 실수 파라미터에 정수를 준 것. `30` → `30.0` |
+| `ros2 topic echo` 는 되는데 융합이 입력을 못 받음 | QoS 가 다른 것. 팀 결과는 `create_publisher(타입, 토픽, 10)` 으로 발행한다 ([INTERFACES](docs/INTERFACES.md) 공통 규칙) |
+| `./mad dev` 가 "다른 폴더의 개발 컨테이너가 떠 있습니다" | 그 컨테이너의 터미널에서 모두 `exit` 한 뒤 다시 실행 |
 | 아두이노 업로드가 `Permission denied: /dev/ttyACM0` / 포트가 안 보임 | 보드를 다시 꽂고 `arduino-cli board list`. 그래도 없으면 컨테이너를 나갔다가 `./mad dev` 로 다시 들어간다 |
 | PR 의 **빌드·테스트** 가 ❌ | **Details** 에서 실패한 단계를 확인하고 고쳐서 같은 브랜치에 push (3장 5단계) |

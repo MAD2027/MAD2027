@@ -12,10 +12,11 @@
   ros2 launch mad_bringup system.launch.py viewer:=true        # + 뷰어 연결(foxglove_bridge, 포트 8765)과 차량 모델
   ros2 launch mad_bringup system.launch.py source:=sim         # 센서·차량 거동 모두 시뮬레이터 (mad_sim)
   ros2 launch mad_bringup system.launch.py source:=hil         # 센서는 시뮬레이터, 액추에이터는 실물 (41번 계획서 7장)
+  ros2 launch mad_bringup system.launch.py fake:=true          # 센서 없이 가짜 입력 (노트북에서 연결 확인)
 
-use_sim_time, vehicle, source 는 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
+use_sim_time, vehicle, source, fake 는 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
 팀 런치는 source 가 real 이 아니면 자기 센서 드라이버를 띄우지 않는다 (mad_sim 이 같은 토픽으로 발행).
-rosbag 재생(use_sim_time:=true)과 source:=sim 때는 차를 실제로 움직이는 런치(HARDWARE_TEAMS)를 띄우지 않는다.
+rosbag 재생(use_sim_time:=true)·source:=sim·fake:=true 때는 차를 실제로 움직이는 런치(HARDWARE_TEAMS)를 띄우지 않는다.
 꼭 필요하면 only:=control 처럼 이름으로 고른다.
 """
 
@@ -43,13 +44,14 @@ from mad_bringup.vehicle import load_vehicle
 # (팀, 패키지 이름, launch 파일 이름). only:= 에는 팀 이름이나 패키지 이름을 쓴다.
 TEAM_LAUNCHES = [
     ("fusion", "mad_fusion", "fusion.launch.py"),  # 센서 융합 (4팀 공동)
+    # 아래는 예시. 주석을 풀고 가운데를 내 패키지 이름으로 바꾼다
     # ("camera", "camera_lane", "camera.launch.py"),
     # ("gps", "gps_localization", "gps.launch.py"),
     # ("lidar", "lidar_obstacle", "lidar.launch.py"),
     ("control", "control_driver", "control.launch.py"),  # 1/5 스케일카 제어 (설정 없는 차량은 스스로 건너뜀)
 ]
 
-# 차를 실제로 움직이는 팀. rosbag 재생·source:=sim 때는 only:= 로 직접 고르지 않으면 띄우지 않는다.
+# 차를 실제로 움직이는 팀. rosbag 재생·source:=sim·fake:=true 때는 only:= 로 직접 고르지 않으면 띄우지 않는다.
 HARDWARE_TEAMS = {"control"}
 
 # 센서 입력 출처: real(실차 센서) / sim(시뮬레이터, 차량 거동도 시뮬레이션) / hil(시뮬레이터 센서 + 실물 액추에이터)
@@ -71,6 +73,11 @@ def select_launches(only: set[str], sim_time: bool = False) -> list[tuple[str, s
     return [item for item in TEAM_LAUNCHES if item[0] in only or item[1] in only]
 
 
+def unregistered(only: set[str]) -> set[str]:
+    """only:= 로 골랐지만 TEAM_LAUNCHES 에 아직 없는 팀."""
+    return only - {name for team, package, _ in TEAM_LAUNCHES for name in (team, package)}
+
+
 def _true(text: str) -> bool:
     return text.strip().lower() in ("true", "1", "yes")
 
@@ -86,7 +93,8 @@ def _launch_setup(context, *args, **kwargs):
     source = LaunchConfiguration("source").perform(context).strip()
     if source not in SOURCES:
         raise ValueError(f"source:={source} 는 쓸 수 없습니다. 쓸 수 있는 값: {', '.join(SOURCES)}")
-    no_hardware = sim or source == "sim"
+    fake = _true(LaunchConfiguration("fake").perform(context))
+    no_hardware = sim or source == "sim" or fake
 
     actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
@@ -108,7 +116,7 @@ def _launch_setup(context, *args, **kwargs):
         choices = sorted(f[: -len(".yaml")] for f in os.listdir(os.path.dirname(tf_file)) if f.endswith(".yaml"))
         raise ValueError(f"vehicle:={vehicle} 의 장착 위치 파일이 없습니다. 쓸 수 있는 값: {', '.join(choices)}")
     actions.append(
-        LogInfo(msg=f"[bringup] 차량 {vehicle}, 입력 {source}, 팀 런치 {', '.join(sorted(only)) if only else '전체'}")
+        LogInfo(msg=f"[bringup] 차량 {vehicle}, 입력 {'가짜(fake)' if fake else source}, 팀 런치 {', '.join(sorted(only)) if only else '전체'}")
     )
     for tf in load_static_transforms(tf_file):
         actions.append(
@@ -156,10 +164,15 @@ def _launch_setup(context, *args, **kwargs):
         )
 
     if no_hardware and not only:
-        why = "use_sim_time" if sim else "source:=sim"
+        why = "use_sim_time" if sim else "source:=sim" if source == "sim" else "fake:=true"
         for team, package, _ in TEAM_LAUNCHES:
             if team in HARDWARE_TEAMS:
                 actions.append(LogInfo(msg=f"[bringup] {why} 이라 {package} 건너뜀 (필요하면 only:={team})"))
+    # 고른 팀의 런치가 아직 등록되지 않았으면 알린다 (조용히 빠지면 떠 있는 줄 안다)
+    for team in sorted(unregistered(only)):
+        actions.append(
+            LogInfo(msg=f"[bringup] ⚠️ {team} 팀 런치가 TEAM_LAUNCHES 에 없어 띄우지 않음. 등록 전에는 ros2 launch <내패키지> {team}.launch.py")
+        )
     for _team, package, launch_file in select_launches(only, no_hardware):
         try:
             team_share = get_package_share_directory(package)
@@ -170,7 +183,7 @@ def _launch_setup(context, *args, **kwargs):
         actions.append(
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(path),
-                launch_arguments={"use_sim_time": use_sim_time, "vehicle": vehicle, "source": source}.items(),
+                launch_arguments={"use_sim_time": use_sim_time, "vehicle": vehicle, "source": source, "fake": str(fake).lower()}.items(),
             )
         )
     return actions
@@ -188,6 +201,9 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 "source", default_value="real", description="센서 입력: real(실차) / sim(시뮬레이터) / hil(시뮬레이터 센서 + 실물 액추에이터)"
+            ),
+            DeclareLaunchArgument(
+                "fake", default_value="false", description="true 면 센서 팀 노드가 가짜 입력으로 돈다 (센서 없는 노트북용)"
             ),
             DeclareLaunchArgument(
                 "viewer", default_value="false", description="true 면 뷰어 연결(foxglove_bridge)과 차량 모델을 띄운다"
