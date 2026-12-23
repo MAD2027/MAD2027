@@ -46,6 +46,8 @@ class Rig:
         self.log_path = tmp_path / "node.log"
         self.board: FakeBoard | None = None
         self.speed: float | None = None  # None 이면 명령을 보내지 않는다
+        self.publish_period = 0.0  # 0 이면 타이머(20 ms)마다 보낸다
+        self.last_publish = 0.0
         domain_id = next(DOMAIN_IDS)
         os.environ["ROS_LOCALHOST_ONLY"] = "1"  # 노드와 이 프로세스가 같아야 서로 찾는다
         env = dict(os.environ, ROS_DOMAIN_ID=str(domain_id), PYTHONUNBUFFERED="1")
@@ -68,8 +70,10 @@ class Rig:
 
     def _publish(self) -> None:
         speed = self.speed
-        if speed is None:
+        now = time.monotonic()
+        if speed is None or now - self.last_publish < self.publish_period:
             return
+        self.last_publish = now
         msg = AckermannDriveStamped()
         msg.header.stamp = self.node.get_clock().now().to_msg()
         msg.drive.speed = speed
@@ -250,10 +254,14 @@ def test_calibration_applies_when_stopped(rig):
 
 def test_shorter_cmd_timeout_applies(rig):
     rig.plug()
+    rig.publish_period = 0.1  # 기본 timeout(0.3 s)보다는 짧고, 바꿀 값보다는 훨씬 길게
     rig.speed = 0.5
     rig.wait_drive(1560)
-    assert rig.set_param("cmd_timeout_sec", 0.001).successful  # 명령 주기(20 ms)보다 짧게 → 대부분 끊김으로 본다
-    rig.wait_drive(NEUTRAL_US, 1.0)
+    since = time.monotonic()
+    time.sleep(0.5)
+    assert {us for _, us in rig.board.drives(since)} == {1560}, "바꾸기 전에는 명령 사이에서 끊기지 않아야 한다"
+    assert rig.set_param("cmd_timeout_sec", 0.02).successful
+    rig.wait_drive(NEUTRAL_US, 1.0)  # 다음 명령 전에 끊긴 것으로 본다 (발행·전송 시점과 무관)
 
 
 @pytest.mark.parametrize(
