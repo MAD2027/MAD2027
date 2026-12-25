@@ -11,7 +11,7 @@
 | `header.stamp` | 센서가 **측정한 시각**을 넣는다. 발행 시각이 아니다. 드라이버가 측정 시각을 주면 그 값을, 안 주면 수신 직후 시각을 쓴다 |
 | 가공한 결과 | 차선·장애물·융합 결과처럼 입력을 가공한 메시지는 **입력의 stamp** 를 그대로 물려준다. 그래야 단계별 지연(센서 → 제어 명령)을 계산할 수 있다 |
 | 여러 입력을 합친 결과 | 가장 오래된 입력의 stamp 를 쓴다 |
-| 녹화 재생 | `ros2 bag play ... --clock` 과 `use_sim_time:=true` 를 함께 쓴다 |
+| 녹화 재생 | `ros2 bag play ... --clock` 과 `use_sim_time:=true` 를 함께 쓰고, `/control/cmd`·`/system/status` 는 `--remap` 으로 돌린다 ([INTEGRATION.md](INTEGRATION.md) 3단계) |
 | 실차 HIL | CarMaker 를 1배속으로 돌리고 `use_sim_time` 은 끈다 (계획서 7.1절) |
 
 ### 시계 맞추기
