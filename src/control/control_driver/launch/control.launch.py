@@ -26,6 +26,8 @@ def _setup(context, *args, **kwargs):
     port = LaunchConfiguration("port").perform(context)
     if port:
         params.append({"port": port})
+    # 런치만 죽으면(SIGTERM·SIGHUP·SIGKILL) 노드는 남는다. 노드가 런치 프로세스를 지켜보고 스스로 정지하게 한다
+    params.append({"launch_pid": os.getpid()})
     return [Node(package="control_driver", executable="control_node", parameters=params, output="screen")]
 
 
