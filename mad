@@ -67,6 +67,25 @@ need_ros() {
   set -u
 }
 
+# 떠 있는 컨테이너에 셸을 연다. 터미널 창을 닫아도 docker 는 컨테이너 안에 알리지 않아, 실행하던 런치가
+# 계속 돈다 (차가 계속 달린다). 닫힘(SIGHUP)을 여기서 받아 그 셸의 프로세스들에 전해 준다.
+# 로컬 터미널을 닫은 것처럼 nohup·setsid 로 띄운 것은 남는다 (disown 한 것은 여기서는 끝난다).
+enter_shell() {
+  local id=$$.$RANDOM.$SECONDS closed='' rc=0
+  trap 'closed=1' HUP
+  docker exec "${tty[@]}" -e "MAD_SHELL=$id" -w /ws "$CONTAINER" "${@:-bash}" || rc=$?
+  if [ -n "$closed" ]; then
+    trap '' HUP  # 창이 닫히면 SIGHUP 이 두 번 올 수 있다. 정리하는 docker exec 가 죽지 않게 무시한다
+    # docker exec 로 연 프로세스는 부모가 컨테이너 밖(ppid 0)인 세션의 첫 프로세스다. 그 세션에만 SIGHUP 을 보낸다
+    # (setsid 로 새 세션을 만든 것도 MAD_SHELL 을 물려받으므로 ppid 로 가린다)
+    docker exec "$CONTAINER" bash -c 'for e in /proc/[0-9]*/environ; do
+        p=${e#/proc/}; p=${p%/environ}
+        grep -qzxF "MAD_SHELL=$1" "$e" 2>/dev/null && [ "$(ps -o ppid= -p "$p" | tr -d " ")" = 0 ] && pkill -HUP -s "$p"
+      done' _ "$id" </dev/null >/dev/null 2>&1 || true
+  fi
+  exit "$rc"
+}
+
 cmd_dev() {
   case "$(where)" in
     container) echo "이미 개발 컨테이너 안입니다. 바로 ./mad build 등을 실행하세요."; exit 0 ;;
@@ -94,7 +113,7 @@ cmd_dev() {
       echo "   그 컨테이너 터미널에서 모두 exit 로 나온 뒤 다시 ./mad dev 를 실행하세요." >&2
       exit 1
     fi
-    exec docker exec "${tty[@]}" -w /ws "$CONTAINER" "${@:-bash}"
+    enter_shell "$@"
   fi
 
   # 최신 이미지를 받는다. 인터넷이 없으면 가지고 있는 이미지를 쓰고, 그것도 없으면 직접 만든다.
