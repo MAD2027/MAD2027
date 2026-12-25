@@ -128,12 +128,15 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 
 ```bash
 # 컨테이너 터미널 1: 녹화 재생 (--clock: bag 의 시각을 /clock 으로 발행)
-ros2 bag play bags/<날짜_시각>_school_loop_20kmh_v3 --clock --loop
+ros2 bag play bags/<날짜_시각>_school_loop_20kmh_v3 --clock --loop \
+  --remap /control/cmd:=/replay/control/cmd /system/status:=/replay/system/status
 # 컨테이너 터미널 2: bag 시각으로 실행
 ./mad run system use_sim_time:=true
 ```
 
-> ⚠️ **차량이나 제어 보드가 연결된 상태에서 재생하지 않습니다.** 녹화에는 `/control/cmd` 가 들어 있어, 제어 노드가 떠 있으면(다른 터미널, 같은 ROS_DOMAIN_ID 의 다른 PC 포함) 녹화된 명령으로 **실제 바퀴가 돕니다**. `use_sim_time:=true` 는 그 런치가 제어를 띄우지 않게 할 뿐, 이미 떠 있는 제어 노드는 막지 못합니다.
+> ⚠️ **차량이나 제어 보드가 연결된 상태에서 재생하지 않습니다.** 녹화에는 `/control/cmd` 가 들어 있어, 위의 `--remap` 없이 재생할 때 제어 노드가 떠 있으면(다른 터미널, 같은 ROS_DOMAIN_ID 의 다른 PC 포함) 녹화된 명령으로 **실제 바퀴가 돕니다**. `use_sim_time:=true` 는 그 런치가 제어를 띄우지 않게 할 뿐, 이미 떠 있는 제어 노드는 막지 못합니다.
+
+`--remap` 은 녹화된 명령과 상태를 `/replay/...` 로 돌립니다. 녹화 내용은 그 토픽에서 볼 수 있고, `/system/status` 에는 지금 떠 있는 노드만 나옵니다.
 
 - 융합 로직은 `fusion_node.py` 의 `fuse()` 에서 시작해 별도 모듈로 키웁니다. 순수 계산은 ROS 없이 단위 테스트합니다.
 - 서로 다른 센서는 `header.stamp` 기준으로 맞추고, 좌표 변환은 `tf2_ros` 로 합니다.
