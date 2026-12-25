@@ -1,6 +1,5 @@
 """control_node 를 실제로 띄우고 가짜 보드(pty)에 연결해 안전 동작을 확인한다 (ROS2 환경에서만)."""
 
-import itertools
 import os
 import signal
 import subprocess
@@ -22,11 +21,10 @@ from rcl_interfaces.srv import GetParameters, SetParameters  # noqa: E402
 from rclpy.context import Context  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
+from ros_domain import claim_domain  # noqa: E402
 
 PKG = Path(__file__).resolve().parent.parent
 FULL_US = 1710  # config/scale5.yaml 에서 3 m/s
-# 노드마다 다른 도메인: 실제 차량(도메인 0)이나 동시에 떠 있는 다른 시험과 섞이지 않게
-DOMAIN_IDS = (30 + n % 70 for n in itertools.count(os.getpid()))
 
 
 def wait_until(cond, timeout: float) -> bool:
@@ -41,20 +39,33 @@ def wait_until(cond, timeout: float) -> bool:
 class Rig:
     """control_node 프로세스 + 가짜 보드 + 50 Hz 명령 발행자."""
 
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, params: tuple[str, ...] = (), code: str = "", launch: bool = False) -> None:
         self.port = str(tmp_path / "port")
         self.log_path = tmp_path / "node.log"
         self.board: FakeBoard | None = None
         self.speed: float | None = None  # None 이면 명령을 보내지 않는다
         self.publish_period = 0.0  # 0 이면 타이머(20 ms)마다 보낸다
         self.last_publish = 0.0
-        domain_id = next(DOMAIN_IDS)
+        domain_id, self.domain_lock = claim_domain()
         os.environ["ROS_LOCALHOST_ONLY"] = "1"  # 노드와 이 프로세스가 같아야 서로 찾는다
         env = dict(os.environ, ROS_DOMAIN_ID=str(domain_id), PYTHONUNBUFFERED="1")
         args = ["--ros-args", "--params-file", str(PKG / "config" / "scale5.yaml"), "-p", f"port:={self.port}"]
+        for param in params:
+            args += ["-p", param]
+        program = ["-c", code] if code else ["-m", "control_driver.control_node"]
+        command = [sys.executable, *program, *args]
+        if launch:  # 실제 런치 파일로 띄운다 (설치된 패키지를 쓴다)
+            command = ["ros2", "launch", str(PKG / "launch" / "control.launch.py"), f"port:={self.port}"]
         with open(self.log_path, "w", encoding="utf-8") as log:
+            # 잠금을 노드에도 넘긴다: 시험이 강제 종료돼 노드가 남으면 그 도메인은 계속 잠겨 있다
             self.proc = subprocess.Popen(
-                [sys.executable, "-m", "control_driver.control_node", *args], cwd=PKG, env=env, stdout=log, stderr=log
+                command,
+                cwd=PKG,
+                env=env,
+                stdout=log,
+                stderr=log,
+                pass_fds=(self.domain_lock.fileno(),),
+                start_new_session=launch,  # 남은 자식까지 한 번에 정리할 수 있게
             )
         self.context = Context()
         rclpy.init(context=self.context, domain_id=domain_id)
@@ -126,6 +137,7 @@ class Rig:
         self.thread.join(5.0)
         self.node.destroy_node()
         rclpy.shutdown(context=self.context)
+        self.domain_lock.close()  # 노드와 이 프로세스의 ROS 를 모두 내린 뒤에 도메인을 내놓는다
 
 
 @pytest.fixture
@@ -315,3 +327,143 @@ def test_shutdown_sends_neutral(rig, sig):
     rig.proc.wait(15.0)
     time.sleep(0.1)
     assert rig.board.drives()[-1][1] == NEUTRAL_US
+
+
+# 첫 Ctrl+C 뒤, 종료 처리의 여러 지점에서 한 번 더 받는 상황을 만든다
+SECOND_SIGINT = """
+import os, signal, rclpy
+from control_driver import control_node
+
+def again():
+    os.kill(os.getpid(), signal.SIGINT)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+spin, shutdown = rclpy.spin, control_node.ControlNode.shutdown
+
+def spin_then_again(node):
+    try:
+        spin(node)
+    except KeyboardInterrupt:
+        if WHERE == "unwinding":
+            again()
+        if WHERE == "wrapped":  # rclpy 가 메시지를 꺼내는 중이었으면 이렇게 바뀌어 올라온다
+            raise RuntimeError("Unable to convert call argument to Python object")
+        raise
+
+def shutdown_with_again(node):
+    if WHERE == "before_neutral":
+        again()
+    shutdown(node)
+    again()
+
+rclpy.spin, control_node.ControlNode.shutdown = spin_then_again, shutdown_with_again
+control_node.main()
+"""
+
+
+@pytest.mark.parametrize("first", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("where", ["unwinding", "before_neutral", "wrapped"])
+def test_second_signal_does_not_cut_shutdown(tmp_path, where, first):
+    rig = Rig(tmp_path, code=f"WHERE = {where!r}\n{SECOND_SIGINT}")
+    try:
+        rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US)
+        rig.proc.send_signal(first)
+        assert rig.proc.wait(15.0) == 0, rig.log()
+        time.sleep(0.1)
+        assert rig.board.drives()[-1][1] == NEUTRAL_US
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_one_signal_ends_node_when_board_stops_reading(tmp_path, sig):
+    """쓰기가 막힌 상태에서도 신호 한 번으로 끝난다 (두 번째는 무시하므로 종료가 막히면 안 된다)."""
+    rig = Rig(tmp_path, params=("send_rate_hz:=2000.0",))  # 포트 버퍼를 빨리 채운다
+    try:
+        board = rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US)
+        board._stop.set()  # 포트는 열어 둔 채 읽기를 멈춘다
+        board._thread.join()
+        assert rig.get_cli.wait_for_service(5.0)
+        deadline = time.monotonic() + 30.0
+        while True:  # 쓰기가 막혀 서비스에 답하지 못할 때까지
+            future = rig.get_cli.call_async(GetParameters.Request(names=["baud"]))
+            if not wait_until(future.done, 1.0):
+                break
+            assert time.monotonic() < deadline, "쓰기가 막히지 않음"
+        rig.proc.send_signal(sig)
+        assert rig.proc.wait(5.0) == 0, rig.log()
+    finally:
+        rig.board = None  # 위에서 멈춘 보드는 unplug 가 아무것도 하지 않는다
+        rig.close()
+
+
+# ── 시작할 때 검사 ──
+@pytest.mark.parametrize("name", ["cmd_timeout_sec", "send_rate_hz"])
+@pytest.mark.parametrize("value", [".nan", ".inf", "0.0", "-1.0"])
+def test_bad_timing_param_stops_startup(tmp_path, name, value):
+    rig = Rig(tmp_path, params=(f"{name}:={value}",))
+    try:
+        assert wait_until(lambda: rig.proc.poll() is not None, 10.0), f"{name}={value} 로 실행됨"
+        assert rig.proc.returncode != 0
+        assert f"{name} 는 0 보다 큰 유한한 값" in rig.log()
+    finally:
+        rig.close()
+
+
+# ── 런치가 사라지면 끝나기 ──
+def test_stops_when_launch_process_dies(tmp_path):
+    """launch_pid 가 사라지면(좀비 포함) 중립을 보내고 끝난다. 부모가 아니어도 살아 있으면 계속 달린다."""
+    launcher = subprocess.Popen(["sleep", "60"])  # 노드의 부모가 아님 = launch-prefix 로 감싼 경우
+    rig = Rig(tmp_path, params=(f"launch_pid:={launcher.pid}",))
+    try:
+        rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US)
+        time.sleep(0.5)
+        assert rig.proc.poll() is None, rig.log()
+        launcher.kill()  # wait 하지 않아 좀비로 남는다
+        assert rig.proc.wait(5.0) == 0, rig.log()
+        time.sleep(0.1)
+        assert rig.board.drives()[-1][1] == NEUTRAL_US
+    finally:
+        launcher.kill()
+        launcher.wait()
+        rig.close()
+
+
+def test_exits_if_launch_already_gone(tmp_path):
+    launcher = subprocess.Popen(["true"])
+    launcher.wait()
+    rig = Rig(tmp_path, params=(f"launch_pid:={launcher.pid}",))
+    try:
+        assert wait_until(lambda: rig.proc.poll() is not None, 10.0), rig.log()
+        assert rig.proc.returncode == 0, rig.log()
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGKILL])
+def test_launch_death_stops_node(tmp_path, sig):
+    """launch 만 죽어도 노드가 남아 계속 달리지 않는다."""
+    rig = Rig(tmp_path, launch=True)
+    try:
+        rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US, 20.0)
+        rig.proc.send_signal(sig)
+        rig.proc.wait(10.0)
+        rig.wait_drive(NEUTRAL_US, 2.0)
+        time.sleep(0.5)
+        since = time.monotonic()
+        time.sleep(0.3)
+        assert not rig.board.drives(since), "노드가 남아 계속 보냄"
+    finally:
+        try:
+            os.killpg(rig.proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        rig.close()
