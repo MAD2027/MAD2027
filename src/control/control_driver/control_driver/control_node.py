@@ -8,6 +8,8 @@ ESC·서보 펄스로 바꿔 아두이노(firmware/arduino/scale5_controller)에
 - 노드가 죽으면 보드가 300 ms 뒤 스스로 중립으로 세운다 (보드 워치독).
 - 보드가 명령대로 움직이는 중임이 확인되지 않으면 (미연결, 워치독 = 1, 상태 줄 끊김) 중립을 보내고, 풀리면 0 부터 가속한다.
 - 실행 중 파라미터 변경은 검증해서 적용하거나 이유와 함께 거부한다. 안전 한계는 시작 값보다 늘릴 수 없다.
+- 종료(Ctrl+C, SIGTERM) 때는 중립을 보내고 끝낸다. 종료 중에 다시 받은 신호는 무시한다.
+- 런치로 띄운 경우(launch_pid), 런치 프로세스가 사라지면 중립을 보내고 끝낸다. `ros2 run` 등으로 따로 띄우면 보지 않는다.
 - 급할 때는 이 노드가 아니라 차량의 비상정지(전원 차단)를 쓴다.
 
 시리얼 시각은 bag 재생과 무관하게 실제 시간(time.monotonic)으로 잰다.
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import math
 import os
+import signal
 import termios
 import threading
 import time
@@ -44,12 +47,14 @@ BOOT_WAIT_S = 2.0  # 포트를 열면 아두이노가 리셋된다. 부팅을 �
 HELLO_TIMEOUT_S = 3.0
 RETRY_S = 2.0
 STATUS_TIMEOUT_S = 0.5  # 상태 줄(50 ms 마다)이 이보다 오래 없으면 보드 상태를 모르는 것으로 본다
+SHUTDOWN_WRITE_TIMEOUT_S = 0.2  # 종료할 때 중립 줄을 기다리는 시간. 못 보내면 보드 워치독이 세운다
+_interrupted = threading.Event()  # 종료 신호를 받았는지
 
 # USB 가 빠지면 나는 오류들. termios.error 는 OSError 가 아니고, 다른 스레드가 닫는 중에 읽고 쓰면 TypeError 가 난다
 PORT_ERRORS = (serial.SerialException, OSError, termios.error, TypeError)
 
 # 시작할 때만 읽는 파라미터. drive_neutral_us 는 보드 워치독의 중립과 짝이고, 바꾸는 순간 정지 펄스가 바뀐다
-RESTART_PARAMS = {"port", "baud", "cmd_topic", "send_rate_hz", "drive_neutral_us"}
+RESTART_PARAMS = {"port", "baud", "cmd_topic", "send_rate_hz", "drive_neutral_us", "launch_pid"}
 # 안전 한계. 실행 중에는 시작 값 이하로만 바꾸고, 주행 중에는 낮추기만 한다
 LIMIT_PARAMS = {
     "cmd_timeout_sec",
@@ -166,20 +171,63 @@ class SerialLink:
                 self._close(self.ser)
             self.ser = None
 
-    def write(self, line: str) -> None:
+    def write(self, line: str, timeout: float | None = None) -> None:
         with self.lock:
             ser = self.ser
         if ser is None:
             return
         try:
+            if timeout is not None:
+                ser.write_timeout = timeout
             ser.write(line.encode("ascii"))
         except PORT_ERRORS as e:
+            if timeout is not None:
+                self._discard_output(ser)
             self._drop(f"쓰기 오류: {e}")
+
+    @staticmethod
+    def _discard_output(ser: serial.Serial) -> None:
+        """못 나간 데이터를 버린다 (남아 있으면 닫을 때 오래 기다릴 수 있다)."""
+        try:
+            ser.reset_output_buffer()
+        except PORT_ERRORS:
+            pass
 
     def close(self) -> None:
         self.stop.set()
         self.thread.join(timeout=HELLO_TIMEOUT_S + BOOT_WAIT_S + 1.0)
         self._drop("종료")
+
+
+def check_positive(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError(f"{name} 는 0 보다 큰 유한한 값이어야 합니다 (받은 값 {value})")
+
+
+class LaunchGone(Exception):
+    """노드를 띄운 런치 프로세스가 사라졌다."""
+
+
+def process_start_time(pid: int) -> str | None:
+    """살아 있는 프로세스의 시작 시각(/proc). 없거나 좀비면 None. 시작 시각까지 봐서 번호가 다시 쓰인 것과 구분한다."""
+    try:
+        with open(f"/proc/{pid}/stat", encoding="ascii", errors="replace") as f:
+            fields = f.read().rsplit(")", 1)[1].split()
+    except OSError:
+        return None
+    return None if fields[0] in ("Z", "X") else fields[19]
+
+
+def _ignore_signals() -> None:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
+def _interrupt_once(signum, frame) -> None:
+    """첫 종료 신호는 KeyboardInterrupt, 그 뒤의 것은 무시한다 (종료하며 중립을 보내는 동안 끊기지 않게)."""
+    _ignore_signals()
+    _interrupted.set()
+    raise KeyboardInterrupt
 
 
 class ControlNode(Node):
@@ -190,8 +238,11 @@ class ControlNode(Node):
         cmd_topic = self.declare_parameter("cmd_topic", "/control/cmd").value
         self.cmd_timeout = float(self.declare_parameter("cmd_timeout_sec", 0.3).value)
         rate = float(self.declare_parameter("send_rate_hz", 50.0).value)
-        if rate <= 0:
-            raise ValueError(f"send_rate_hz 는 0 보다 커야 합니다 (현재 {rate})")
+        check_positive("cmd_timeout_sec", self.cmd_timeout)
+        check_positive("send_rate_hz", rate)
+        # 런치 파일이 넘긴다 (0 = 보지 않음). 부모 번호(getppid)가 아니라 그 프로세스를 봐야 launch-prefix 로 감싸도 맞다
+        self.launch_pid = int(self.declare_parameter("launch_pid", 0).value)
+        self.launch_start = process_start_time(self.launch_pid) if self.launch_pid else None
         self.model = ScaleModel.from_dict({k: self.declare_parameter(k, v).value for k, v in DEFAULTS.items()})
         start = {**asdict(self.model), "cmd_timeout_sec": self.cmd_timeout}
         self.limits = {name: start[name] for name in LIMIT_PARAMS}  # 실행 중 변경의 상한 = 시작 값
@@ -231,8 +282,8 @@ class ControlNode(Node):
             raise ValueError(f"{name} 은(는) 실행 중에 바꿀 수 없습니다. 설정 파일을 고치고 노드를 다시 시작하세요")
         if type(value) is not type(current):
             raise ValueError(f"{name} 의 타입은 {type(current).__name__} 여야 합니다")
-        if name == "cmd_timeout_sec" and not (math.isfinite(value) and value > 0):
-            raise ValueError(f"cmd_timeout_sec 는 0 보다 큰 유한한 값이어야 합니다 (받은 값 {value})")
+        if name == "cmd_timeout_sec":
+            check_positive(name, value)
         if name in LIMIT_PARAMS and value > self.limits[name]:
             raise ValueError(f"{name} 은(는) 시작 값 {self.limits[name]} 보다 늘릴 수 없습니다. 설정 파일을 고치고 다시 시작하세요")
         lowering = name in LIMIT_PARAMS and value <= current
@@ -248,6 +299,8 @@ class ControlNode(Node):
         return self.cmd_time is not None and now - self.cmd_time <= self.cmd_timeout
 
     def on_send(self) -> None:
+        if self.launch_pid and (self.launch_start is None or process_start_time(self.launch_pid) != self.launch_start):
+            raise LaunchGone  # main() 의 종료 처리가 중립을 보낸다
         now = time.monotonic()
         dt, self.last_tick = now - self.last_tick, now
         board = self.link.fresh_status(now)
@@ -283,18 +336,31 @@ class ControlNode(Node):
 
     def shutdown(self) -> None:
         """끝나기 전에 중립 줄을 직접 보낸다 (보드 워치독을 기다리지 않고 바로 선다)."""
-        self.link.write(encode_command(round(self.model.drive_neutral_us), self.model.steer_us(self.cmd_steer)))
+        line = encode_command(round(self.model.drive_neutral_us), self.model.steer_us(self.cmd_steer))
+        self.link.write(line, timeout=SHUTDOWN_WRITE_TIMEOUT_S)
         self.link.close()
 
 
 def main() -> None:
+    # rclpy.init 보다 먼저: rclpy 가 이 처리기를 이어서 부른다. 무시하도록 띄운 신호는 그대로 둔다
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
+        signal.signal(signal.SIGINT, _interrupt_once)
+    if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
+        signal.signal(signal.SIGTERM, _interrupt_once)
     rclpy.init()
     node = ControlNode()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
+    except LaunchGone:
+        node.get_logger().error("런치 프로세스가 사라져 정지하고 끝냅니다")
+    except RuntimeError:
+        # rclpy 가 메시지를 꺼내는 중에 신호를 받으면 KeyboardInterrupt 대신 RuntimeError 가 올라온다
+        if not _interrupted.is_set():
+            raise
     finally:
+        _ignore_signals()  # ros2 launch 는 신호를 한 번 더 보낼 수 있다
         node.shutdown()
         node.destroy_node()
         rclpy.try_shutdown()
