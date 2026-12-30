@@ -60,11 +60,12 @@ class FusionNode(Node):
         return callback
 
     def _on_timer(self) -> None:
-        if self.tracker.inputs and self.tracker.ready(self.now()):
-            self.fuse(self.tracker.latest())
+        now = self.now()
+        if self.tracker.inputs and self.tracker.ready(now):
+            self.fuse(self.tracker.latest(now))
 
     def fuse(self, latest: dict) -> None:
-        """여기에 융합/판단 로직을 작성한다. latest = {입력 이름: 마지막 메시지}.
+        """여기에 융합/판단 로직을 작성한다. latest = {입력 이름: 마지막 메시지, 없거나 끊긴 입력은 None}.
 
         결과는 src/interfaces 에 정의한 메시지로 발행하고, 제어 팀이 구독한다.
         """
