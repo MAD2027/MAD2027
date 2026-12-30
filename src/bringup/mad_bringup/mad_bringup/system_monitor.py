@@ -1,7 +1,7 @@
 """/system/status 를 구독해 끊기거나 오류를 보고한 노드를 경고한다.
 
 연산 장치 상태(녹화 폴더 남은 용량, 온도, 부하, 메모리)도 /system/status 에 발행해 앱과 녹화에 남긴다
-(41번 계획서 8.1절, 8.3절 5번). 녹화 폴더는 ./mad record 와 같은 MAD_BAG_DIR (없으면 bags/).
+(41번 계획서 8.1절, 8.3절 5번). 끊긴 노드 목록도 같은 메시지에 ERROR 로 싣는다. 녹화 폴더는 ./mad record 와 같은 MAD_BAG_DIR (없으면 bags/).
 """
 
 import os
@@ -52,6 +52,10 @@ class SystemMonitor(Node):
         if level != NodeStatus.OK and self.last_level == NodeStatus.OK:
             self.get_logger().warn(f"[system] {text}")
         self.last_level = level
+        # 끊긴 노드는 /system/status 에 더 낼 수 없으므로, 돌아올 때까지 감시 노드의 상태에 실어 알린다
+        lost = self.tracker.lost()
+        if lost:
+            level, text = NodeStatus.ERROR, f"하트비트 끊김: {', '.join(lost)} / {text}"
         msg = NodeStatus()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.team = "system"
