@@ -78,7 +78,7 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 - 팀 런치는 `use_sim_time`, `vehicle`, `source`, `fake` 인자를 받습니다 (`./mad new` 로 만든 런치에 들어 있습니다). 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
 - `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.
 - **rosbag 재생(`use_sim_time:=true`) 때는 제어를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
-- 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다.
+- 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다. 하트비트가 2초(`timeout_sec`) 넘게 끊긴 노드는 `system_monitor` 의 상태가 ERROR 가 되고 문구에 `하트비트 끊김: [팀] 노드이름` 이 실립니다. 그 노드가 돌아오거나 감시 노드를 다시 띄울 때까지 계속 나오며, 일부러 끈 노드도 마찬가지입니다. 상태를 한 번도 내지 않은 노드(뜨다가 죽은 경우 포함)와 `system_monitor` 자신이 죽은 것은 나오지 않습니다.
 - 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: 위 "GPS 드라이버 띄우기"). 그때는 TF·상태 감시가 없습니다.
 
 ### 뷰어로 보기 (41번 계획서 4.6절, 9.2절 1단계)

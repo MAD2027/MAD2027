@@ -88,6 +88,7 @@
 - 단위는 SI(m, rad, s). `header.frame_id` 를 채우고 `header.stamp` 에는 센서 측정 시각을 넣는다 (발행 시각 아님).
 - TF: `map` → `odom` → `base_link` → `camera_link` / `gps_link` / `lidar_link` / `imu_link`
 - QoS: 팀 결과는 기본값(`create_publisher(타입, 토픽, 10)`, RELIABLE)으로 발행한다. `sensor_data`(BEST_EFFORT)로 발행하면 `ros2 topic echo` 로는 보여도 융합은 받지 못한다. 센서 드라이버 토픽을 구독할 때는 `qos_profile_sensor_data` 를 쓴다.
+- 끊긴 노드는 `/system/status` 에 새 메시지를 낼 수 없으므로, `system_monitor` 가 자기 상태(`team: system`)를 ERROR 로 내고 `message` 에 `하트비트 끊김: [팀] 노드이름` 을 싣는다. 끊긴 노드 이름으로는 발행하지 않는다. `/system/status` 를 보는 앱은 `system_monitor` 의 상태도 표시하고, `system_monitor` 메시지가 끊기는 것은 스스로 판단해야 한다.
 - 결과가 없어도(예: 장애물 0개) 빈 메시지를 주기대로 발행한다. 발행을 멈추면 융합이 입력 끊김으로 본다.
 - 융합 노드가 받는 입력은 `src/fusion/mad_fusion/config/fusion_inputs.yaml` 에도 적는다.
 
