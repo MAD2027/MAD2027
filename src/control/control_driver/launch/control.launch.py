@@ -18,11 +18,18 @@ def _setup(context, *args, **kwargs):
     share = get_package_share_directory("control_driver")
     vehicle = LaunchConfiguration("vehicle").perform(context)
     config = os.path.join(share, "config", f"{vehicle}.yaml")
+    sim_time = ParameterValue(LaunchConfiguration("use_sim_time"), value_type=bool)
     if not os.path.isfile(config):
         # 통합 런치에서 다른 차량(xe26 등)을 고르면 제어만 빼고 나머지는 뜨게 한다
         choices = sorted(f[: -len(".yaml")] for f in os.listdir(os.path.dirname(config)) if f.endswith(".yaml"))
-        return [LogInfo(msg=f"[control] vehicle:={vehicle} 제어 설정 없음 - 제어 건너뜀 (있는 설정: {', '.join(choices)})")]
-    params = [config, {"use_sim_time": ParameterValue(LaunchConfiguration("use_sim_time"), value_type=bool)}]
+        status = Node(
+            package="control_driver",
+            executable="control_missing",
+            parameters=[{"vehicle": vehicle, "use_sim_time": sim_time}],
+            output="screen",
+        )
+        return [LogInfo(msg=f"[control] vehicle:={vehicle} 제어 설정 없음 - 제어 건너뜀 (있는 설정: {', '.join(choices)})"), status]
+    params = [config, {"use_sim_time": sim_time}]
     port = LaunchConfiguration("port").perform(context)
     if port:
         params.append({"port": port})
