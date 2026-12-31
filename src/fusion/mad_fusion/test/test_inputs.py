@@ -90,7 +90,7 @@ def test_ready_only_when_required_inputs_fresh(tmp_path):
     assert tracker.ready(now=1.1)  # debug 는 required 아님
     assert not tracker.ready(now=1.3)  # lane 0.2초 초과
     assert set(tracker.stale(now=1.3)) == {"lane", "debug"}
-    assert tracker.latest()["gps"] == "G"
+    assert tracker.latest(now=1.3)["gps"] == "G"
 
 
 def test_timeout_zero_stays_fresh_once_received(tmp_path):
@@ -101,3 +101,19 @@ def test_timeout_zero_stays_fresh_once_received(tmp_path):
     tracker.update("route", "R", now=1.0)
     assert tracker.stale(now=1000.0) == []
     assert tracker.ready(now=1000.0)
+
+
+def test_latest_hides_stale_optional_input(tmp_path):
+    """선택 입력이 끊겨도 fuse() 는 계속 불리므로, 옛 메시지 대신 None 을 준다."""
+    text = (
+        "inputs:\n"
+        "  - {name: lane, team: camera, topic: /a, type: std_msgs/msg/String, timeout_sec: 0.2}\n"
+        "  - {name: light, team: camera, topic: /b, type: std_msgs/msg/String, timeout_sec: 0.2, required: false}\n"
+        "  - {name: route, team: gps, topic: /c, type: std_msgs/msg/String, timeout_sec: 0, required: false}\n"
+    )
+    tracker = InputTracker(load_inputs(write(tmp_path, text)))
+    tracker.update("light", "GREEN", now=1.0)
+    tracker.update("route", "R", now=1.0)
+    tracker.update("lane", "L", now=9.0)
+    assert tracker.ready(now=9.1)
+    assert tracker.latest(now=9.1) == {"lane": "L", "light": None, "route": "R"}

@@ -34,3 +34,7 @@ class HeartbeatTracker:
                 state.alive = False
                 lost.append(name)
         return lost
+
+    def lost(self) -> list[str]:
+        """지금 끊겨 있는 노드 '[팀] 이름' 목록. 다시 하트비트가 오면 빠진다."""
+        return [f"[{s.team}] {name}" for name, s in self.nodes.items() if not s.alive]
