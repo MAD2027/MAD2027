@@ -88,5 +88,7 @@ class InputTracker:
         stale = set(self.stale(now))
         return all(not (i.required and i.name in stale) for i in self.inputs.values())
 
-    def latest(self) -> dict[str, Any]:
-        return {name: i.last_msg for name, i in self.inputs.items()}
+    def latest(self, now: float) -> dict[str, Any]:
+        """입력별 마지막 메시지. 아직 안 들어왔거나 timeout_sec 보다 오래되면 None."""
+        stale = set(self.stale(now))
+        return {name: None if name in stale else i.last_msg for name, i in self.inputs.items()}
