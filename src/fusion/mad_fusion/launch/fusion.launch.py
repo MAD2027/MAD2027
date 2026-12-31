@@ -15,7 +15,8 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description() -> LaunchDescription:
     config = os.path.join(get_package_share_directory("mad_fusion"), "config", "fusion.yaml")
-    # rosbag 재생(ros2 bag play --clock) 시 use_sim_time:=true 로 bag 의 /clock 시각을 사용한다.
+    # rosbag 재생 시 use_sim_time:=true 로 bag 의 /clock 시각을 사용한다.
+    # 재생 명령은 docs/INTEGRATION.md 3단계를 그대로 쓴다 (--remap 이 없으면 녹화된 /control/cmd 가 다시 나간다).
     use_sim_time = LaunchConfiguration("use_sim_time")
     return LaunchDescription(
         [

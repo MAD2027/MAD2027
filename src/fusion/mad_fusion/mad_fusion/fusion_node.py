@@ -6,13 +6,18 @@ rate_hz 주기로 fuse() 를 호출한다. 입력 상태는 /system/status 하�
 """
 
 import os
+import signal
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
+from rclpy._rclpy_pybind11 import RCLError
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rosidl_runtime_py.utilities import get_message
 
+from mad_bringup.interrupt import spin, watch_sigint
+from mad_bringup.qos_hint import qos_hint
 from mad_fusion.inputs import InputTracker, load_inputs
 from mad_interfaces.msg import NodeStatus
 
@@ -38,10 +43,11 @@ class FusionNode(Node):
 
         inputs = load_inputs(inputs_file)
         self.tracker = InputTracker(inputs)
+        self.subs = {}  # 입력 이름 → 구독 (QoS 불일치 확인용)
         for item in inputs:
             msg_type = get_message(item.type)
             qos = QOS_PROFILES[item.qos]
-            self.create_subscription(msg_type, item.topic, self._on_input(item.name), qos)
+            self.subs[item.name] = self.create_subscription(msg_type, item.topic, self._on_input(item.name), qos)
             self.get_logger().info(f"입력 구독: {item.name} ({item.team}) {item.topic} [{item.type}, {item.qos}]")
         if not inputs:
             self.get_logger().warn("융합 입력이 없습니다. config/fusion_inputs.yaml 에 센서 팀 출력을 추가하세요.")
@@ -79,22 +85,30 @@ class FusionNode(Node):
         if not self.tracker.inputs:
             msg.level, msg.message = NodeStatus.WARN, "입력 미설정"
         elif stale:
-            msg.level, msg.message = NodeStatus.WARN, f"입력 없음/지연: {', '.join(stale)}"
+            msg.level, msg.message = NodeStatus.WARN, self.tracker.stale_text(stale) + "".join(qos_hint(self, self.subs[n]) for n in stale)
         else:
             msg.level, msg.message = NodeStatus.OK, "모든 입력 수신 중"
         self.status_pub.publish(msg)
 
 
 def main() -> None:
+    watch_sigint()
     rclpy.init()
     node = FusionNode()
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
+        spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # ros2 launch 는 Ctrl+C 를 한 번 더 보낼 수 있다. 종료 처리 중에 받으면 exit -2 오류로 보이므로 무시한다
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node.destroy_node()
-        rclpy.try_shutdown()
+        try:
+            rclpy.try_shutdown()
+        except RCLError:
+            # Ctrl+C 를 받으면 rclpy 의 신호 처리 스레드도 shutdown 한다. 그쪽이 먼저 닫았으면 할 일이 없다
+            if rclpy.ok():
+                raise
 
 
 if __name__ == "__main__":
