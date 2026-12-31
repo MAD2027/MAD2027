@@ -139,3 +139,50 @@ def test_adding_a_topic_only_adds_lines_to_the_doc(repo):
     assert main(["add", "aaa", "/aaa/out", "std_msgs/String", "--sub", "camera"], repo) == 0
     after = (repo / DOC).read_text(encoding="utf-8").splitlines()
     assert "aaa" in "".join(after) and [line for line in before if line not in after] == []
+
+
+# ── 2027-01-01 페르소나 검증에서 나온 실수 ──
+def test_missing_message_type_is_caught(tmp_path, monkeypatch):
+    (tmp_path / "ros/share/geometry_msgs/msg").mkdir(parents=True)
+    (tmp_path / "ros/share/geometry_msgs/msg/PoseStamped.msg").touch()
+    monkeypatch.setattr("mad_bringup.topics.ros_prefixes", lambda: [tmp_path / "ros"])
+    assert check_message(tmp_path, "geometry_msgs/msg/PoseStamped") is None
+    assert "geometry_msgs/PoseStamped 인가요" in check_message(tmp_path, "geometry_msgs/msg/PoseStampd")
+    assert "geometry_msg" in check_message(tmp_path, "geometry_msg/msg/PoseStamped")
+    monkeypatch.setattr("mad_bringup.topics.ros_prefixes", lambda: [])  # ROS 가 없는 내 PC 터미널
+    assert check_message(tmp_path, "geometry_msgs/msg/PoseStampd") is None
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("topic:\n  - {topic: /x, type: a/B}\n", "모르는 항목: topic"),
+        ("topics:\n  - {topic: /x, type: a/B\n", "YAML 문법 오류"),
+        ("topics:\n<<<<<<< HEAD\n  - {topic: /x, type: a/B}\n=======\n  - {topic: /y, type: a/B}\n>>>>>>> main\n", "양쪽 줄을 모두"),
+        ("topics: {topic: /x, type: a/B}\n", "목록"),
+    ],
+)
+def test_broken_topics_file_stops_sync_and_names_the_file(repo, capsys, text, message):
+    (repo / "src/planning/topics.yaml").write_text(text, encoding="utf-8")
+    before = (repo / DOC).read_bytes()
+    assert main(["sync"], repo) == 1
+    error = capsys.readouterr().err
+    assert message in error and "src/planning/topics.yaml" in error
+    assert (repo / DOC).read_bytes() == before
+
+
+def test_add_options_are_all_kept(repo):
+    argv = ["add", "planning", "/planning/goal", "std_msgs/String", "--sub", "a", "--sub", "b", "--status", "사용 중", "--note", "첫 줄\n둘째 줄"]
+    assert main(argv, repo) == 0
+    assert {t.topic: t for t in load(repo)}["/planning/goal"].sub == ("a", "b")
+    assert "| a, b | - | O | 사용 중 | 첫 줄 둘째 줄 |" in (repo / DOC).read_text(encoding="utf-8")
+
+
+def test_add_warns_when_no_node_config_uses_the_name(repo, capsys):
+    config = repo / "src/planning/path_planner/config/planning.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("/**:\n  ros__parameters:\n    output_topic: /path_planner/output\n", encoding="utf-8")
+    assert main(["add", "planning", "/planning/goal", "std_msgs/String"], repo) == 0
+    assert "config/planning.yaml (지금 /path_planner/output)" in capsys.readouterr().out
+    assert main(["add", "planning", "/path_planner/output", "std_msgs/String"], repo) == 0
+    assert "output_topic" not in capsys.readouterr().out

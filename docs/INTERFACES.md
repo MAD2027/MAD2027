@@ -11,7 +11,7 @@
 
 - `src/planning/topics.yaml` 에 한 줄이 추가되고, 아래 표·흐름도와 `./mad record` 의 녹화 목록에 함께 반영됩니다. 다른 파일은 고치지 않습니다.
 - 내용을 바꾸거나 지울 때는 `src/<폴더>/topics.yaml` 을 고치고 `./mad topic sync` 를 실행합니다. 잊으면 `./mad test` 가 알려 줍니다.
-- 병합할 때 아래 목록이 충돌하면 어느 쪽이든 고른 뒤 `./mad topic sync` 를 실행하면 다시 맞게 만들어집니다.
+- 병합할 때 이 문서의 목록이 충돌하면 어느 쪽이든 고른 뒤 `./mad topic sync` 를 실행합니다. **`topics.yaml` 이 충돌하면 양쪽 줄을 모두 남기고** 충돌 표시만 지웁니다. 충돌이 없었어도 병합한 뒤에는 `./mad topic sync` 를 한 번 실행합니다.
 - 폴더 안에서만 쓰는 토픽은 등록하지 않아도 됩니다.
 - 융합이 받아야 하면 `src/fusion/mad_fusion/config/fusion_inputs.yaml` 에도 적습니다.
 
@@ -154,6 +154,7 @@ flowchart LR
 2. 영향 받는 팀이 이슈에서 동의한다.
 3. 메시지만 바꾸는 PR 을 올린다: `.msg` 파일을 만들고 `./mad topic add` 로 토픽을 등록한다. 각 팀 코드는 그다음 PR 로 따로 맞춘다.
 
-- `.msg` 파일은 `msg/` 폴더에 두기만 하면 빌드된다. `std_msgs`, `geometry_msgs` 말고 다른 패키지의 타입을 필드로 쓸 때만 `CMakeLists.txt`(`find_package`, `DEPENDENCIES`)와 `package.xml` 에 그 패키지를 추가한다.
+- 아직 받는 팀이 없는 새 메시지·토픽은 1~2번(동의)을 건너뛰고 기능 PR 에 함께 넣어도 된다. 다른 팀이 받거나 이미 쓰는 메시지면 위 순서를 지킨다.
+- `.msg` 파일은 `msg/` 폴더에 두기만 하면 빌드된다. 이때 나오는 `GLOB mismatch!` 는 새 파일을 찾았다는 뜻이며 오류가 아니다. `std_msgs`, `geometry_msgs` 말고 다른 패키지의 타입을 필드로 쓸 때만 `CMakeLists.txt`(`find_package`, `DEPENDENCIES`)와 `package.xml` 에 그 패키지를 추가한다.
 - 기존 필드는 삭제·이름 변경·타입 변경하지 않는다. 필드 추가만 한다. 꼭 바꿔야 하면 새 메시지를 만들고 옛 메시지는 모든 팀이 옮긴 뒤 지운다.
 - 표준 메시지(`sensor_msgs`, `geometry_msgs`, `nav_msgs` 등)로 충분하면 새로 만들지 않는다.

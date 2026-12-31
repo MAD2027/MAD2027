@@ -168,8 +168,9 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     print("고칠 곳:")
     print(f"  {rel}/{package}/logic.py          계산 (ROS 없이 테스트)")
     print(f"  {rel}/{package}/{package}_node.py   process() 의 TODO. 완성하면 PROCESS_DONE = True")
-    print(f"  {rel}/package.xml          전체 실행(./mad run)에 넣을 준비가 되면 <mad_launch> 의 auto 를 true 로")
+    print(f"  {rel}/package.xml          description 을 한 줄 설명으로. 전체 실행(./mad run)에 넣을 준비가 되면 <mad_launch> 의 auto 를 true 로")
     print("                             바퀴·조향·브레이크를 실제로 움직이는 패키지면 hardware 도 true 로 (가짜 입력·재생 때 저절로 뜨지 않게)")
+    print(f"  {rel}/config/{area}.yaml          입력·출력 토픽 이름")
     print("  다른 폴더와 주고받는 토픽은 ./mad topic add 로 등록, 노드를 더 만들면 setup.py 에도 한 줄 (README 3장)")
     return 0
 

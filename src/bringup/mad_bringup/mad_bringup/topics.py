@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -79,7 +80,23 @@ def parse(area: str, item: dict, where: str) -> Topic:
 
 
 def _read(path: Path) -> dict:
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as error:
+        raise ValueError(f"{path}: YAML 문법 오류\n{error}") from error
+
+
+def _read_area(path: Path, where: str) -> dict:
+    """src/<폴더>/topics.yaml. 잘못 적으면 그 폴더의 토픽이 문서와 녹화에서 조용히 빠지므로 여기서 멈춘다."""
+    if re.search(r"^(<{7}|>{7}) ", path.read_text(encoding="utf-8"), re.MULTILINE):
+        raise ValueError(f"{where}: 병합 충돌 표시가 남아 있습니다. 양쪽 줄을 모두 남기고 <<<<<<<, =======, >>>>>>> 줄만 지운 뒤 ./mad topic sync 를 실행하세요")
+    data = _read(path)
+    if not isinstance(data, dict) or (unknown := set(data) - {"title", "topics"}):
+        extra = f" (모르는 항목: {', '.join(sorted(map(str, unknown)))})" if isinstance(data, dict) else ""
+        raise ValueError(f"{where}: 맨 바깥에는 title 과 topics 만 적습니다{extra}")
+    if not isinstance(data.get("topics") or [], list):
+        raise ValueError(f"{where}: topics 는 '- {{topic: ..., type: ...}}' 목록이어야 합니다")
+    return data
 
 
 def load(root: Path = REPO) -> list[Topic]:
@@ -87,7 +104,7 @@ def load(root: Path = REPO) -> list[Topic]:
     result: dict[str, Topic] = {}
     for path in sorted(root.glob("src/*/topics.yaml")):
         where = str(path.relative_to(root))
-        for item in _read(path).get("topics") or []:
+        for item in _read_area(path, where).get("topics") or []:
             topic = parse(path.parent.name, item, where)
             if topic.topic in result:
                 raise ValueError(f"{where}: {topic.topic} 은 src/{result[topic.topic].area}/topics.yaml 에 이미 있습니다. 한 곳에만 적습니다")
@@ -96,12 +113,36 @@ def load(root: Path = REPO) -> list[Topic]:
 
 
 def check_message(root: Path, msg_type: str) -> str | None:
-    """mad_interfaces 타입인데 .msg 파일이 없으면 이유."""
+    """메시지 정의가 없으면 이유. ROS 가 없는 내 PC 터미널에서는 mad_interfaces 만 확인할 수 있다."""
     package, _, name = msg_type.split("/")
     path = f"src/interfaces/mad_interfaces/msg/{name}.msg"
     if package == "mad_interfaces" and not (root / path).is_file():
         return f"메시지 정의가 없습니다: {path} 를 먼저 만드세요 (CMakeLists.txt 는 고치지 않아도 된다)"
-    return None
+    prefixes = ros_prefixes()
+    if package == "mad_interfaces" or not prefixes or list(root.glob(f"src/**/{package}/msg/{name}.msg")):
+        return None
+    folders = [folder for prefix in prefixes if (folder := prefix / "share" / package / "msg").is_dir()]
+    if not folders:
+        return f"메시지 패키지가 설치되어 있지 않습니다: {package}"
+    names = [p.stem for folder in folders for p in folder.glob("*.msg")]
+    if name in names:
+        return None
+    close = difflib.get_close_matches(name, names, n=1)
+    return f"{package} 에 {name} 메시지가 없습니다." + (f" 혹시 {package}/{close[0]} 인가요?" if close else "")
+
+
+def ros_prefixes() -> list[Path]:
+    paths = [Path(p) for p in os.environ.get("AMENT_PREFIX_PATH", "").split(":") if p]
+    return [p for p in dict.fromkeys([*paths, *Path("/opt/ros").glob("*")]) if (p / "share").is_dir()]
+
+
+def unmatched_configs(root: Path, area: str, topic: str) -> list[str]:
+    """폴더 안 설정의 output_topic 이 있는데 이 토픽과 같은 것이 하나도 없으면 그 파일들. 이름이 다르면 아무도 받지 못한다."""
+    found = {}
+    for path in sorted(root.glob(f"src/{area}/*/config/*.yaml")):
+        if match := re.search(r"^\s*output_topic:\s*[\"']?([^\s\"'#]+)", path.read_text(encoding="utf-8"), re.MULTILINE):
+            found[str(path.relative_to(root))] = match.group(1)
+    return [] if topic in found.values() else [f"{path} (지금 {name})" for path, name in found.items()]
 
 
 # ── 문서 ──
@@ -132,7 +173,7 @@ def tables(topics: list[Topic], titles: dict[str, str]) -> str:
             if t.area == area:
                 record = {True: "O", False: "-", "raw": "`--raw`"}[t.record]
                 cells = [f"`{t.topic}`", f"`{t.type.replace('/msg/', '/')}`", ", ".join(t.pub), ", ".join(t.sub) or "-", t.rate, record, t.status, t.note]
-                out.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+                out.append("| " + " | ".join(" ".join(c.split()).replace("|", "\\|") for c in cells) + " |")
         out.append("")
     return "\n".join(out)
 
@@ -142,7 +183,7 @@ def render_doc(text: str, root: Path = REPO) -> str:
     if text.count(BEGIN) != 1 or text.count(END) != 1:
         raise ValueError(f"{DOC} 에서 자동 생성 구간 표시를 찾지 못했습니다: {BEGIN} … {END}")
     topics = load(root)
-    titles = {p.parent.name: str(_read(p).get("title") or "") for p in root.glob("src/*/topics.yaml")}
+    titles = {p.parent.name: str(_read_area(p, str(p.relative_to(root))).get("title") or "") for p in root.glob("src/*/topics.yaml")}
     head, rest = text.split(BEGIN)
     return f"{head}{BEGIN}\n\n{flow(topics)}\n\n{tables(topics, titles)}\n{END}{rest.split(END)[1]}"
 
@@ -197,10 +238,11 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     p.add_argument("area", metavar="폴더", help="토픽을 내는 src/ 아래 폴더")
     p.add_argument("topic", metavar="토픽", help="예: /planning/goal")
     p.add_argument("type", metavar="타입", help="예: geometry_msgs/PoseStamped")
-    p.add_argument("--pub", nargs="+", metavar="이름", help="발행하는 노드·폴더 (기본: 폴더 이름)")
-    p.add_argument("--sub", nargs="+", metavar="이름", help="구독하는 노드·폴더")
+    p.add_argument("--pub", nargs="+", action="extend", metavar="이름", help="발행하는 노드·폴더 (기본: 폴더 이름)")
+    p.add_argument("--sub", nargs="+", action="extend", metavar="이름", help="구독하는 노드·폴더")
     p.add_argument("--rate", metavar="주기", help="예: 20Hz")
     p.add_argument("--note", metavar="설명")
+    p.add_argument("--status", choices=STATUSES, help="기본: 초안")
     p.add_argument("--record", choices=("yes", "no", "raw"), default="yes", help="./mad record 녹화: yes(기본) / no / raw(--raw 일 때만)")
     p = commands.add_parser("record", help="녹화할 토픽 이름만 출력 (./mad record 가 쓴다)")
     group = p.add_mutually_exclusive_group()
@@ -211,11 +253,15 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     try:
         if args.command == "add":
             item = {"topic": args.topic, "type": full_type(args.type)}
-            item |= {k: v for k in ("pub", "sub", "rate", "note") if (v := getattr(args, k))}
+            item |= {k: v for k in ("pub", "sub", "rate", "status", "note") if (v := getattr(args, k))}
             if args.record != "yes":
                 item["record"] = "raw" if args.record == "raw" else False
             path = add(root, args.area, item)
             print(f"✅ {args.topic} 을 {path.relative_to(root)} 에 추가하고 {DOC} 를 고쳤습니다.")
+            if configs := unmatched_configs(root, args.area, args.topic):
+                print(f"⚠️  {args.topic} 으로 발행하는 설정이 아직 없습니다. 노드가 이 이름으로 내게 output_topic 을 맞추세요: {', '.join(configs)}")
+            if not ros_prefixes() and not args.type.startswith("mad_interfaces/"):
+                print(f"ℹ️  여기에는 ROS 가 없어 {full_type(args.type)} 이 있는지 확인하지 못했습니다. 컨테이너의 ./mad test 가 확인합니다.")
             print(f"   융합이 받아야 하면 {FUSION_INPUTS} 에도 추가하세요 (필수 여부·끊김 시간은 받는 쪽이 정한다).")
         elif args.command == "sync":
             sync(root)
