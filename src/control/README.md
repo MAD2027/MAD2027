@@ -9,6 +9,8 @@
 ./mad test control_pursuit
 ```
 
+`❌ 이미 있는 패키지입니다` 가 나오면 `control_pursuit` 이 벌써 있는 것이므로 `./mad new` 줄을 건너뛰고 `./mad test` 부터 합니다. 다른 패키지를 새로 만들 때는 다른 이름(예: `control_pid`)을 씁니다.
+
 고칠 곳과 노드를 추가하는 방법, C++ 패키지는 루트 [README](../../README.md) 3장 "새 패키지 만들기" 를 본다.
 
 ## control_driver: 1/5 스케일카 제어
@@ -22,6 +24,7 @@
 | `control_driver/protocol.py` | 보드 시리얼 규약 (스케치와 짝) |
 | `control_driver/ports.py` | 아두이노 포트 자동 탐색 (`/dev/gps`, `/dev/imu` 는 뺀다) |
 | `control_driver/control_node.py` | ROS 노드. `/system/status` 에 상태 발행 |
+| `control_driver/missing_config.py` | `vehicle:=` 의 설정 파일이 없을 때 대신 떠서 `/system/status` 에 "제어 없음"(WARN) 발행 |
 | `config/scale5.yaml` | 1/5 카 설정값 (실측 전 시작값) |
 
 배선 (가정): 우노 D9 → ESC 신호, D10 → 조향 서보 신호, GND 공통. 서보 전원은 ESC BEC 나 별도 전원.
@@ -30,6 +33,7 @@
 
 ```bash
 ./mad build control_driver
+source install/setup.bash                                        # 저장소 폴더에서. 처음 빌드한 터미널에서 한 번
 ros2 launch control_driver control.launch.py                     # 포트 자동 탐색
 ros2 launch control_driver control.launch.py port:=/dev/ttyACM0  # 포트 고정
 ```
@@ -43,11 +47,12 @@ ros2 topic pub -r 10 /control/cmd ackermann_msgs/msg/AckermannDriveStamped "{dri
 상태 확인: `ros2 topic echo /system/status` (team: control).
 
 통합 런치에도 들어 있다: `./mad run` (전체), `./mad run system only:=control` (제어만).
-rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 않는다. 제어 설정이 없는 차량(`vehicle:=xe26`)이면 제어만 건너뛴다.
+rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 않는다 (`only:=control` 로 직접 고르면 띄운다). 제어 설정이 없는 차량(`vehicle:=xe26`)이면 제어만 건너뛴다.
 
 ### 안전 장치
 
 - 명령이 `cmd_timeout_sec`(0.3 s) 넘게 없으면 노드가 구동을 중립으로 보낸다.
+- `use_sim_time:=true` 인데 `/clock` 이 없거나, `cmd_timeout_sec` 넘게 멈추거나, 실제 시간의 1/4 보다 느리면 명령이 와도 중립을 보낸다 (`--clock` 없는 재생, 한 걸음씩 넘기기 포함). 제대로 가면 0 부터 가속한다. 녹화를 되풀이하면 처음으로 돌아갈 때마다 잠깐 선다. **보통 속도로 재생하면 녹화된 `/control/cmd` 대로 구동한다**: `--remap` 을 붙인다 (docs/INTEGRATION.md 3단계).
 - 노드나 USB 가 끊기면 보드가 300 ms 뒤 스스로 중립으로 세운다 (보드 워치독). 켜질 때도 중립.
 - 보드가 명령대로 움직이는 중임이 확인될 때만 가속한다. USB 미연결, 보드 워치독 동작(비상정지 포함), 상태 줄이 0.5 초 넘게 없음 중 하나면
   중립을 보내고, 풀리면 명령이 계속 오고 있어도 0 부터 `max_accel_mps2` 로 가속한다. **풀리면 스스로 다시 출발한다**: 세워 두려면 속도 0 을 보낸다.
