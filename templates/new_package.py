@@ -57,6 +57,8 @@ def check_name(area: str, package: str, known_areas: list[str]) -> str | None:
     for label, name in (("폴더", area), ("패키지", package)):
         if not NAME_RE.fullmatch(name):
             return f"{label} 이름은 영어 소문자·숫자·_ 만 씁니다 (소문자로 시작): {name}"
+    if package == area:
+        return f"패키지 이름은 폴더 이름과 다르게 짓습니다 (./mad run {area} 가 폴더인지 패키지인지 구분되지 않음). 예: {area}_node"
     if package in sys.stdlib_module_names:
         return f"{package} 은 Python 표준 모듈 이름이라 쓸 수 없습니다. 예: {area}_{package}"
     if list(Path("/opt/ros").glob(f"*/share/{package}/package.xml")):

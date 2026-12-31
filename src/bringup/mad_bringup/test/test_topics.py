@@ -198,3 +198,10 @@ def test_sync_resolves_a_conflict_inside_the_list_only(repo, capsys):
     (repo / DOC).write_text(f"{conflict}{BEGIN}\n{END}\n", encoding="utf-8")
     assert main(["sync"], repo) == 1
     assert "목록 밖" in capsys.readouterr().err
+
+
+def test_sync_says_when_nothing_changed(repo, capsys):
+    main(["sync"], repo)
+    capsys.readouterr()
+    assert main(["sync"], repo) == 0
+    assert "이미 최신" in capsys.readouterr().out

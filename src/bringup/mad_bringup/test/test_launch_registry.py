@@ -153,3 +153,17 @@ def test_control_driver_stays_hardware():
     if "control_driver" not in found:
         pytest.skip("control_driver 없음")
     assert found["control_driver"][0].hardware and found["control_driver"][0].auto
+
+
+def test_check_looks_for_hardware_in_helper_modules_and_rejects_same_name(tmp_path):
+    for name, hardware in (("planning", "true"), ("tool", "false")):
+        folder = tmp_path / "planning" / name
+        for sub in ("launch", name, "test"):
+            (folder / sub).mkdir(parents=True, exist_ok=True)
+        (folder / "launch/planning.launch.py").touch()
+        (folder / "package.xml").write_text(manifest(GOOD.replace('hardware="false"', f'hardware="{hardware}"'), name), encoding="utf-8")
+    tool = tmp_path / "planning/tool"
+    (tool / "test/test_a.py").write_text("NAME = 'planning'", encoding="utf-8")
+    assert len(check(tmp_path)) == 1 and "다른 이름" in check(tmp_path)[0]  # 시험 코드에 적힌 이름은 보지 않는다
+    (tool / "tool/inc.py").write_text("NAME = 'planning'", encoding="utf-8")
+    assert len(check(tmp_path)) == 2 and "tool/package.xml" in check(tmp_path)[1]

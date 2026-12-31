@@ -271,8 +271,10 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
                 print(f"ℹ️  여기에는 ROS 가 없어 {full_type(args.type)} 이 있는지 확인하지 못했습니다. 컨테이너의 ./mad test 가 확인합니다.")
             print(f"   융합이 받아야 하면 {FUSION_INPUTS} 에도 추가하세요 (필수 여부·끊김 시간은 받는 쪽이 정한다).")
         elif args.command == "sync":
+            before = (root / DOC).read_text(encoding="utf-8")
             sync(root)
-            print(f"✅ {DOC} 를 고쳤습니다.")
+            changed = (root / DOC).read_text(encoding="utf-8") != before
+            print(f"✅ {DOC} 를 고쳤습니다." if changed else f"✅ {DOC} 는 이미 최신입니다.")
         elif args.command == "record":
             if args.only and (bad := [t for t in args.only if not t.startswith("/")]):
                 parser.error(f"토픽은 / 로 시작해야 합니다: {' '.join(bad)}")

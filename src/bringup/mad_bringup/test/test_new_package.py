@@ -100,3 +100,8 @@ def test_shared_folder_gets_a_warning(root, capsys):
     assert "모두가 함께 쓰는 폴더" in capsys.readouterr().out
     assert new_package.main(["planning", "path_planner"], root) == 0
     assert "모두가 함께 쓰는 폴더" not in capsys.readouterr().out
+
+
+def test_package_cannot_have_the_folder_name(root, capsys):
+    assert new_package.main(["brake", "brake"], root) == 1
+    assert "brake_node" in capsys.readouterr().err and not (root / "src/brake").exists()

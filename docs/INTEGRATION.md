@@ -75,7 +75,7 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 | 시뮬레이터 입력 | 위 명령 뒤에 `source:=sim` (차량 거동도 시뮬레이터) / `source:=hil` (액추에이터는 실물) | `mad_sim` 이 실차 드라이버와 같은 토픽으로 발행. 팀 런치는 `source` 가 `real` 이 아니면 자기 드라이버를 띄우지 않는다 |
 | 뷰어로 보기 | 위 명령 뒤에 `viewer:=true` | 차량 모델(`vehicle/<차량>.yaml` 의 차체 상자) + 뷰어 연결(`foxglove_bridge`, 포트 8765) |
 
-- `only:=` 에는 `src/` 아래 폴더 이름이나 패키지 이름을 씁니다. `./mad run gps` 는 `./mad run system only:=gps` 와 같습니다. 폴더 이름은 `auto="true"` 인 패키지만, 패키지 이름은 `auto` 와 상관없이 띄웁니다.
+- `only:=` 에는 `src/` 아래 폴더 이름이나 패키지 이름을 씁니다. 그 폴더에 패키지가 있어야 하므로 `gps` 처럼 아직 비어 있는 폴더는 `모르는 이름` 이라고 나옵니다. `./mad run gps` 는 `./mad run system only:=gps` 와 같습니다. 폴더 이름은 `auto="true"` 인 패키지만, 패키지 이름은 `auto` 와 상관없이 띄웁니다.
 - 빌드하지 않았거나 등록하지 않은 이름을 적으면 아무것도 띄우지 않고 쓸 수 있는 이름을 알려 줍니다.
 - 팀 런치는 `use_sim_time`, `vehicle`, `source`, `fake` 인자를 받습니다 (`./mad new` 로 만든 런치에 들어 있습니다). 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
 - `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.

@@ -106,8 +106,14 @@ def check(src: Path) -> list[str]:
     # 런치를 거쳐 띄우면 재생·sim·fake 때 차를 움직이는 노드를 막는 장치가 듣지 않는다
     movers = [item.package for item, _, _ in items if item.hardware]
     for item, folder, where in items:
-        text = "".join(p.read_text(encoding="utf-8") for p in folder.glob("launch/*.py")) if not item.hardware else ""
-        problems += [f'{where}: 런치에서 차를 움직이는 {name} 을 띄우므로 hardware="true" 로 적습니다' for name in movers if f'"{name}"' in text or f"'{name}'" in text]
+        if item.hardware:
+            if item.package == item.area:
+                problems.append(f"{where}: 차를 움직이는 패키지는 폴더({item.area})와 다른 이름이어야 합니다. 같으면 재생·sim·fake 때 이름으로 골라 띄울 수 없습니다")
+            continue
+        # 런치가 부르는 함수가 다른 파일에 있을 수도 있어 시험 코드만 빼고 모두 본다
+        files = {*folder.glob("launch/*"), *folder.glob("**/*.py")}
+        text = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in sorted(files) if p.is_file() and "test" not in p.relative_to(folder).parts)
+        problems += [f'{where}: 차를 움직이는 {name} 을 띄우는 것으로 보입니다. 그렇다면 hardware="true" 로 적습니다' for name in movers if f'"{name}"' in text or f"'{name}'" in text]
     return problems
 
 
