@@ -5,14 +5,29 @@
 
 import os
 import pty
+import re
 import select
 import threading
 import time
 import tty
 
+from control_driver.protocol import PROTOCOL_VERSION, PULSE_MAX, PULSE_MIN
+
 NEUTRAL_US = 1500
 WATCHDOG_S = 0.3
 STATUS_S = 0.05
+LINE_MAX = 31  # 스케치의 줄 버퍼. 더 긴 줄은 통째로 버린다
+COMMAND = re.compile(r"C,\s*([+-]?\d+),\s*([+-]?\d+)", re.ASCII)
+
+
+def parse_command(line: str) -> tuple[int, int] | None:
+    """스케치 handleCommand 처럼 C 줄을 해석한다. 잘리거나 깨진 줄은 None (무시), 맞으면 범위로 자른 (구동, 조향)."""
+    line = line.replace("\r", "")
+    match = COMMAND.fullmatch(line)
+    if match is None or len(line) > LINE_MAX:
+        return None
+    drive, steer = (max(PULSE_MIN, min(PULSE_MAX, int(v))) for v in match.groups())
+    return drive, steer
 
 
 class FakeBoard:
@@ -44,12 +59,13 @@ class FakeBoard:
                 buf += os.read(self.master, 4096)
             now = time.monotonic()
             *done, buf = buf.split(b"\n")
-            for line in (raw.decode("ascii") for raw in done):
+            for line in (raw.decode("ascii", errors="replace") for raw in done):
                 self.lines.append((now, line))
-                if line == "?" and self.answer_hello:
-                    self._send("H,MAD_SCALE5,1\r\n")
-                elif line.startswith("C,"):
-                    drive, steer = (int(v) for v in line.split(",")[1:])
+                command = parse_command(line)
+                if line.replace("\r", "") == "?" and self.answer_hello:
+                    self._send(f"H,MAD_SCALE5,{PROTOCOL_VERSION}\r\n")
+                elif command is not None:
+                    drive, steer = command
                     last_cmd = now
             if self.send_status and now - last_status >= STATUS_S:
                 last_status = now
@@ -57,8 +73,9 @@ class FakeBoard:
                 self._send(f"S,{NEUTRAL_US if watchdog else drive},{steer},{int(watchdog)}\r\n")
 
     def drives(self, since: float = 0.0) -> list[tuple[float, int]]:
-        """since 뒤에 받은 C 줄의 (시각, 구동 펄스)."""
-        return [(t, int(line.split(",")[1])) for t, line in list(self.lines) if t >= since and line.startswith("C,")]
+        """since 뒤에 받아들인 C 줄의 (시각, 구동 펄스). 무시한 줄은 뺀다."""
+        parsed = [(t, parse_command(line)) for t, line in list(self.lines) if t >= since]
+        return [(t, command[0]) for t, command in parsed if command is not None]
 
     def unplug(self) -> None:
         """USB 를 뽑는다. 연 쪽은 이후 입출력에서 오류를 받는다."""

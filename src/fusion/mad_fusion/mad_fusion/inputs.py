@@ -88,6 +88,15 @@ class InputTracker:
         stale = set(self.stale(now))
         return all(not (i.required and i.name in stale) for i in self.inputs.values())
 
+    def stale_text(self, stale: list[str]) -> str:
+        """stale() 결과를 상태 문구로. 필수 입력이 빠졌는지(fuse 멈춤) 선택 입력만 빠졌는지 나눠 적는다."""
+        required = ", ".join(n for n in stale if self.inputs[n].required)
+        optional = ", ".join(n for n in stale if not self.inputs[n].required)
+        if not required:
+            return f"선택 입력 없음/지연: {optional} (없어도 fuse() 는 실행)"
+        text = f"필수 입력 없음/지연: {required} → fuse() 멈춤"
+        return f"{text} | 선택 입력 없음/지연: {optional}" if optional else text
+
     def latest(self, now: float) -> dict[str, Any]:
         """입력별 마지막 메시지. 아직 안 들어왔거나 timeout_sec 보다 오래되면 None."""
         stale = set(self.stale(now))

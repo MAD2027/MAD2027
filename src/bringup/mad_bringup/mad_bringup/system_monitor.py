@@ -5,11 +5,15 @@
 """
 
 import os
+import signal
 
 import rclpy
+from rclpy._rclpy_pybind11 import RCLError
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
 from mad_bringup.heartbeat import HeartbeatTracker
+from mad_bringup.interrupt import spin, watch_sigint
 from mad_bringup.resources import judge, read_resources
 from mad_interfaces.msg import NodeStatus
 
@@ -66,15 +70,23 @@ class SystemMonitor(Node):
 
 
 def main() -> None:
+    watch_sigint()
     rclpy.init()
     node = SystemMonitor()
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
+        spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # ros2 launch 는 Ctrl+C 를 한 번 더 보낼 수 있다. 종료 처리 중에 받으면 exit -2 오류로 보이므로 무시한다
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node.destroy_node()
-        rclpy.try_shutdown()
+        try:
+            rclpy.try_shutdown()
+        except RCLError:
+            # Ctrl+C 를 받으면 rclpy 의 신호 처리 스레드도 shutdown 한다. 그쪽이 먼저 닫았으면 할 일이 없다
+            if rclpy.ok():
+                raise
 
 
 if __name__ == "__main__":

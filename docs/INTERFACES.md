@@ -33,6 +33,7 @@
 | `/ouster/points` | `sensor_msgs/PointCloud2` | ouster_ros (OS1-32, 1024x20) | 라이다 | **20Hz** | 초안 |
 | `/ouster/lidar_packets`, `/ouster/imu_packets`, `/ouster/metadata` | ouster_sensor_msgs, `std_msgs/String` | ouster_ros | 녹화 (재생 때 점군 복원) | 패킷마다 | 초안 |
 
+- **카메라 영상 형식**: usb_cam 은 `pixel_format` 에 따라 `yuv422`(uyvy), `yuv422_yuy2`(yuyv, 기본값), `rgb8`(uyvy2rgb 등)을 낸다. 영상을 받는 노드는 실제 설정의 형식을 처리해야 한다.
 - **RTK 보정**: SMC-2000 이 안의 USIM·LTE 로 보정 정보를 직접 받고, PC 에는 보정이 끝난 위치가 NMEA 로 들어온다 (2026 GPS 백서 2장). 그래서 ROS 에는 보정(RTCM/NTRIP) 토픽을 두지 않는다. USB-C(LTE 쪽)는 PC 가 아니라 보조배터리에 꽂는다 (PC 에 꽂으면 USIM 데이터를 써 버린다).
 - **RTK Fixed 판정**: nmea_navsat_driver 는 GGA Fix 상태 4(Fixed)·5(Float)를 `/gps/fix` 의 status 2 로 똑같이 바꾼다. 그래서 GPS 팀은 `/gps/nmea_sentence` 의 GGA 원래 값(Fix 상태, 위성 수, HDOP)으로 `GpsQuality` 를 판정하고, 원문을 녹화에 남긴다. GGA 를 못 읽을 때만 `/gps/fix` 의 σ(√covariance ≤ 0.30 m → Fixed)를 쓴다 (백서 4.5절).
 - **GGA → `GpsQuality.fix_type`**: 번호 순서가 달라 값을 그대로 넣으면 안 된다. GGA 0 → `NO_FIX`, 1 → `SPS`, 2 → `DGPS`, 4 → `RTK_FIXED`(4), 5 → `RTK_FLOAT`(3). GGA 를 읽는 함수는 `mad_bringup.hwcheck.parse_gga` 에 있다.
