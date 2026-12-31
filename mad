@@ -160,7 +160,8 @@ cmd_dev() {
     args+=(--gpus all -e NVIDIA_DRIVER_CAPABILITIES=all)
   fi
 
-  exec docker run "${args[@]}" "$IMAGE" "${@:-bash}"
+  # stop_guard.py 가 PID 1 이 되어, docker stop 때 안에서 도는 노드에 종료 신호를 보내 중립을 보내게 한다
+  exec docker run "${args[@]}" "$IMAGE" python3 /ws/docker/stop_guard.py "${@:-bash}"
 }
 
 cmd_new() {
