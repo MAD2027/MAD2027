@@ -6,13 +6,15 @@ ESC·서보 펄스로 바꿔 아두이노(firmware/arduino/scale5_controller)에
 안전:
 - 명령이 cmd_timeout_sec 넘게 안 오면 구동을 중립(정지)으로 보낸다. 조향은 마지막 값을 유지한다.
 - 노드가 죽으면 보드가 300 ms 뒤 스스로 중립으로 세운다 (보드 워치독).
+- use_sim_time 인데 /clock 이 없거나, 멈췄거나, 한 걸음씩·아주 느리게 가면 중립을 보낸다 (sim_clock_stopped).
+  --clock 없이 녹화를 재생하면 녹화된 명령이 나와도 구동하지 않는다. 시각이 제대로 가면 0 부터 가속한다.
 - 보드가 명령대로 움직이는 중임이 확인되지 않으면 (미연결, 워치독 = 1, 상태 줄 끊김) 중립을 보내고, 풀리면 0 부터 가속한다.
 - 실행 중 파라미터 변경은 검증해서 적용하거나 이유와 함께 거부한다. 안전 한계는 시작 값보다 늘릴 수 없다.
-- 종료(Ctrl+C, SIGTERM) 때는 중립을 보내고 끝낸다. 종료 중에 다시 받은 신호는 무시한다.
+- 종료(Ctrl+C, SIGTERM, 터미널 닫힘 SIGHUP) 때는 중립을 보내고 끝낸다. 종료 중에 다시 받은 신호는 무시한다.
 - 런치로 띄운 경우(launch_pid), 런치 프로세스가 사라지면 중립을 보내고 끝낸다. `ros2 run` 등으로 따로 띄우면 보지 않는다.
 - 급할 때는 이 노드가 아니라 차량의 비상정지(전원 차단)를 쓴다.
 
-시리얼 시각은 bag 재생과 무관하게 실제 시간(time.monotonic)으로 잰다.
+시리얼 시각과 타이머는 bag 재생·벽시계 변경과 무관하게 실제 시간(monotonic)으로 잰다.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ import serial
 from ackermann_msgs.msg import AckermannDriveStamped
 from mad_interfaces.msg import NodeStatus
 from rcl_interfaces.msg import SetParametersResult
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 
 from control_driver.ports import candidate_ports
@@ -47,6 +50,9 @@ BOOT_WAIT_S = 2.0  # 포트를 열면 아두이노가 리셋된다. 부팅을 �
 HELLO_TIMEOUT_S = 3.0
 RETRY_S = 2.0
 STATUS_TIMEOUT_S = 0.5  # 상태 줄(50 ms 마다)이 이보다 오래 없으면 보드 상태를 모르는 것으로 본다
+# 주행 중 쓰기 제한. 한 줄은 13 바이트라 쓰기가 막히는 것은 버퍼가 가득 찰 때까지 보드가 읽지 않았다는 뜻이다.
+# 넘으면 끊고 다시 연결한다 (그 사이 노드가 멈춰 있지 않게)
+WRITE_TIMEOUT_S = 1.0
 SHUTDOWN_WRITE_TIMEOUT_S = 0.2  # 종료할 때 중립 줄을 기다리는 시간. 못 보내면 보드 워치독이 세운다
 _interrupted = threading.Event()  # 종료 신호를 받았는지
 
@@ -55,6 +61,8 @@ PORT_ERRORS = (serial.SerialException, OSError, termios.error, TypeError)
 
 # 시작할 때만 읽는 파라미터. drive_neutral_us 는 보드 워치독의 중립과 짝이고, 바꾸는 순간 정지 펄스가 바뀐다
 RESTART_PARAMS = {"port", "baud", "cmd_topic", "send_rate_hz", "drive_neutral_us", "launch_pid"}
+# /clock 이 실제 시간의 이 비율보다 느리면 멈춘 것으로 본다
+MIN_SIM_RATE = 0.25
 # 안전 한계. 실행 중에는 시작 값 이하로만 바꾸고, 주행 중에는 낮추기만 한다
 LIMIT_PARAMS = {
     "cmd_timeout_sec",
@@ -98,7 +106,7 @@ class SerialLink:
         """포트를 열고 우리 보드인지 확인한다. 아니거나 도중에 USB 가 빠지면 닫고 None."""
         ser = None
         try:
-            ser = serial.Serial(port, self.baud, timeout=0.1, exclusive=True)
+            ser = serial.Serial(port, self.baud, timeout=0.1, write_timeout=WRITE_TIMEOUT_S, exclusive=True)
             if self._handshake(ser, port):
                 return ser
         except PORT_ERRORS as e:
@@ -181,8 +189,7 @@ class SerialLink:
                 ser.write_timeout = timeout
             ser.write(line.encode("ascii"))
         except PORT_ERRORS as e:
-            if timeout is not None:
-                self._discard_output(ser)
+            self._discard_output(ser)
             self._drop(f"쓰기 오류: {e}")
 
     @staticmethod
@@ -221,6 +228,7 @@ def process_start_time(pid: int) -> str | None:
 def _ignore_signals() -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
 
 
 def _interrupt_once(signum, frame) -> None:
@@ -249,13 +257,17 @@ class ControlNode(Node):
 
         self.cmd_speed, self.cmd_steer, self.cmd_time = 0.0, 0.0, None
         self.speed_out, self.last_tick = 0.0, time.monotonic()
+        self.sim_ns, self.sim_moved = None, 0.0  # 마지막으로 본 sim 시각, 그 값이 바뀐 monotonic 시각
+        self.sim_window, self.sim_running = (0.0, 0), False  # 빠르기를 재는 구간의 시작 (monotonic, sim), 직전 구간의 판정
         self.link = SerialLink(port, baud, self.get_logger())
 
         self.add_on_set_parameters_callback(self.on_set_parameters)
         self.create_subscription(AckermannDriveStamped, cmd_topic, self.on_cmd, 10)
         self.status_pub = self.create_publisher(NodeStatus, "/system/status", 10)
-        self.create_timer(1.0 / rate, self.on_send)
-        self.create_timer(1.0, self.publish_status)
+        # 타이머의 기본 ROS 시계는 벽시계(또는 /clock)라, 뒤로 가거나 멈추면 그동안 보내지 않는다
+        steady = Clock(clock_type=ClockType.STEADY_TIME)
+        self.create_timer(1.0 / rate, self.on_send, clock=steady)
+        self.create_timer(1.0, self.publish_status, clock=steady)
         self.get_logger().info(f"명령 {cmd_topic} → 보드 (port={port}, {rate:g}Hz, 끊김 {self.cmd_timeout}s)")
 
     def on_set_parameters(self, params) -> SetParametersResult:
@@ -298,13 +310,38 @@ class ControlNode(Node):
     def cmd_fresh(self, now: float) -> bool:
         return self.cmd_time is not None and now - self.cmd_time <= self.cmd_timeout
 
+    def sim_clock_stopped(self, now: float) -> bool:
+        """use_sim_time 인데 /clock 이 제대로 가고 있지 않은지. 벽시계를 쓸 때는 늘 False (벽시계가 튀어도 상관없다).
+
+        cmd_timeout_sec 동안 끊김 없이 MIN_SIM_RATE 이상으로 나아간 것을 본 뒤에만 가는 것으로 본다.
+        시각이 바뀐 것만 보면 한 걸음씩 넘기거나 /clock 이 뜸할 때 그때마다 잠깐 구동한다.
+        """
+        clock = self.get_clock()
+        if not clock.ros_time_is_active:
+            self.sim_ns, self.sim_running = None, False
+            return False
+        ns = clock.now().nanoseconds
+        if ns != self.sim_ns:
+            # 처음 보았거나, 멈췄다가 바뀌었거나, 뒤로 갔으면 (녹화 되풀이) 새로 잰다
+            if not self.sim_ns or ns < self.sim_ns or now - self.sim_moved > self.cmd_timeout:
+                self.sim_window, self.sim_running = (now, ns), False
+            self.sim_ns, self.sim_moved = ns, now
+        if ns == 0 or now - self.sim_moved > self.cmd_timeout:
+            self.sim_running = False
+            return True
+        start, start_ns = self.sim_window
+        if now - start >= self.cmd_timeout:
+            self.sim_running = ns - start_ns >= MIN_SIM_RATE * (now - start) * 1e9
+            self.sim_window = (now, ns)
+        return not self.sim_running
+
     def on_send(self) -> None:
         if self.launch_pid and (self.launch_start is None or process_start_time(self.launch_pid) != self.launch_start):
             raise LaunchGone  # main() 의 종료 처리가 중립을 보낸다
         now = time.monotonic()
         dt, self.last_tick = now - self.last_tick, now
         board = self.link.fresh_status(now)
-        if board is None or board.watchdog:
+        if self.sim_clock_stopped(now) or board is None or board.watchdog:
             # 바퀴가 서 있는데 speed_out 만 올라가면 풀리는 순간 급가속한다.
             # 중립 줄은 계속 보낸다 (보드는 C 줄을 받아야 워치독을 푼다)
             self.speed_out = 0.0
@@ -325,6 +362,8 @@ class ControlNode(Node):
             msg.level, msg.message = NodeStatus.ERROR, "보드 미연결 (USB·스케치 확인)"
         elif st is None:
             msg.level, msg.message = NodeStatus.WARN, f"보드 상태 줄 없음 → 정지 중 ({self.link.port})"
+        elif self.sim_clock_stopped(now):
+            msg.level, msg.message = NodeStatus.WARN, "/clock 없음·멈춤·너무 느림 (use_sim_time) → 정지 중"
         elif not self.cmd_fresh(now):
             msg.level, msg.message = NodeStatus.WARN, "명령 없음 → 정지 중"
         elif st.watchdog:
@@ -345,8 +384,9 @@ def main() -> None:
     # rclpy.init 보다 먼저: rclpy 가 이 처리기를 이어서 부른다. 무시하도록 띄운 신호는 그대로 둔다
     if signal.getsignal(signal.SIGINT) is signal.default_int_handler:
         signal.signal(signal.SIGINT, _interrupt_once)
-    if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
-        signal.signal(signal.SIGTERM, _interrupt_once)
+    for signum in (signal.SIGTERM, signal.SIGHUP):  # nohup 은 SIGHUP 을 무시한 채로 띄우므로 계속 산다
+        if signal.getsignal(signum) is signal.SIG_DFL:
+            signal.signal(signum, _interrupt_once)
     rclpy.init()
     node = ControlNode()
     try:

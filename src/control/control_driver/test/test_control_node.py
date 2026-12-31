@@ -16,11 +16,14 @@ import rclpy  # noqa: E402
 from ackermann_msgs.msg import AckermannDriveStamped  # noqa: E402
 from control_driver import control_node  # noqa: E402
 from fake_board import NEUTRAL_US, FakeBoard  # noqa: E402
+from mad_interfaces.msg import NodeStatus  # noqa: E402
 from rcl_interfaces.msg import Parameter as ParameterMsg  # noqa: E402
 from rcl_interfaces.srv import GetParameters, SetParameters  # noqa: E402
+from rclpy.clock import Clock, ClockType  # noqa: E402
 from rclpy.context import Context  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
+from rosgraph_msgs.msg import Clock as Clock_  # noqa: E402
 from ros_domain import claim_domain  # noqa: E402
 
 PKG = Path(__file__).resolve().parent.parent
@@ -34,6 +37,23 @@ def wait_until(cond, timeout: float) -> bool:
             return True
         time.sleep(0.01)
     return False
+
+
+def stop_reading(board: FakeBoard) -> None:
+    board._stop.set()
+    board._thread.join()
+
+
+def resume_reading(board: FakeBoard) -> None:
+    """밀린 데이터(잘린 줄 포함)는 버리고 다시 읽는다."""
+    try:
+        while os.read(board.master, 4096):
+            pass
+    except BlockingIOError:
+        pass
+    board._stop.clear()
+    board._thread = threading.Thread(target=board._run, daemon=True)
+    board._thread.start()
 
 
 class Rig:
@@ -73,7 +93,8 @@ class Rig:
         self.pub = self.node.create_publisher(AckermannDriveStamped, "/control/cmd", 10)
         self.set_cli = self.node.create_client(SetParameters, "/control_node/set_parameters")
         self.get_cli = self.node.create_client(GetParameters, "/control_node/get_parameters")
-        self.node.create_timer(0.02, self._publish)
+        # 벽시계가 뒤로 가도 명령 발행이 멈추지 않게
+        self.node.create_timer(0.02, self._publish, clock=Clock(clock_type=ClockType.STEADY_TIME))
         self.executor = SingleThreadedExecutor(context=self.context)
         self.executor.add_node(self.node)
         self.thread = threading.Thread(target=self.executor.spin, daemon=True)
@@ -89,6 +110,17 @@ class Rig:
         msg.header.stamp = self.node.get_clock().now().to_msg()
         msg.drive.speed = speed
         self.pub.publish(msg)
+
+    def block_writes(self) -> None:
+        """보드가 포트를 열어 둔 채 읽기를 멈추고, 노드의 쓰기가 막혀 서비스에 답하지 못할 때까지 기다린다."""
+        stop_reading(self.board)
+        assert self.get_cli.wait_for_service(5.0)
+        deadline = time.monotonic() + 30.0
+        while True:
+            future = self.get_cli.call_async(GetParameters.Request(names=["baud"]))
+            if not wait_until(future.done, 0.4):
+                return
+            assert time.monotonic() < deadline, "쓰기가 막히지 않음"
 
     def plug(self, **kwargs) -> FakeBoard:
         self.board = FakeBoard(self.port, **kwargs)
@@ -307,6 +339,173 @@ def test_unsafe_param_is_rejected(running, name, value):
 
 
 # ── 유지해야 하는 정지 동작 ──
+def test_wall_clock_going_back_does_not_stop_sending(tmp_path, monkeypatch):
+    """벽시계가 뒤로 가도 (NTP·GPS 시간 맞추기) 명령 줄과 상태 보고가 끊기지 않는다. 노드의 시계만 옮긴다."""
+    lib, skew = tmp_path / "skew_clock.so", tmp_path / "skew"
+    source = Path(__file__).with_name("skew_clock.c")
+    subprocess.run(["gcc", "-shared", "-fPIC", "-o", str(lib), str(source)], check=True)
+    skew.write_text("0")
+    monkeypatch.setenv("LD_PRELOAD", str(lib))
+    monkeypatch.setenv("SKEW_FILE", str(skew))
+    r = Rig(tmp_path)
+    try:
+        stamps: list[tuple[float, float]] = []  # (받은 monotonic 시각, header.stamp)
+
+        def on_status(msg):
+            stamps.append((time.monotonic(), msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9))
+
+        r.node.create_subscription(NodeStatus, "/system/status", on_status, 10)
+        r.plug()
+        r.speed = 3.0
+        r.wait_drive(FULL_US)
+        assert wait_until(lambda: stamps, 5.0), r.log()
+        since, count = time.monotonic(), len(stamps)
+        skew.write_text("-5")
+        time.sleep(3.0)
+        times = [since] + [t for t, _ in r.board.drives(since)] + [time.monotonic()]
+        assert max(b - a for a, b in zip(times, times[1:])) < 0.3, "보드 워치독 시간 넘게 명령 줄이 끊김"
+        assert {us for _, us in r.board.drives(since)} == {FULL_US}
+        assert len(stamps) - count >= 2, "상태 보고(1 Hz)가 멈춤"
+        assert stamps[-1][1] < stamps[count - 1][1], "노드의 시계가 옮겨지지 않아 시험이 되지 않음"
+    finally:
+        r.close()
+
+
+def publish_clock(r: Rig):
+    """/clock 발행기. state['step'] 초씩 나아간다 (0 이면 같은 시각을 계속 보냄 = 일시정지, None 이면 안 보냄).
+
+    state['every'] 는 몇 번에 한 번 보낼지 (한 번 = 0.02 초).
+    """
+    state = {"now": 100.0, "step": 0.02, "every": 1, "count": 0, "loop": None}  # loop: 이 시각을 넘으면 100 초로 돌아감
+    pub = r.node.create_publisher(Clock_, "/clock", 10)
+
+    def tick():
+        state["count"] += 1
+        if state["step"] is None or state["count"] % state["every"]:
+            return
+        state["now"] += state["step"]
+        if state["loop"] and state["now"] > state["loop"]:
+            state["now"] = 100.0
+        msg = Clock_()
+        msg.clock.sec = int(state["now"])
+        msg.clock.nanosec = int((state["now"] % 1) * 1e9)
+        pub.publish(msg)
+
+    r.node.create_timer(0.02, tick, clock=Clock(clock_type=ClockType.STEADY_TIME))
+    return state
+
+
+def assert_stays_neutral(r: Rig, seconds: float = 1.0) -> None:
+    """명령이 계속 가는 동안 중립 줄만, 끊기지 않고 온다."""
+    since = time.monotonic()
+    time.sleep(seconds)
+    drives = r.board.drives(since)
+    assert len(drives) > 20 * seconds, "중립 줄을 보내지 않음"
+    assert {us for _, us in drives} == {NEUTRAL_US}
+
+
+def test_no_drive_without_sim_clock(tmp_path):
+    """use_sim_time 인데 /clock 이 없으면 (--clock 없이 녹화 재생) 명령이 와도 구동하지 않는다."""
+    r = Rig(tmp_path, params=("use_sim_time:=true",))
+    try:
+        r.plug()
+        r.speed = 3.0
+        assert wait_until(lambda: r.board.drives(), 10.0), r.log()
+        assert_stays_neutral(r, 1.5)
+        assert {us for _, us in r.board.drives()} == {NEUTRAL_US}
+    finally:
+        r.close()
+
+
+@pytest.mark.parametrize("step", [0.0, None], ids=["paused", "silent"])
+def test_stopped_sim_clock_stops_and_ramps_again(tmp_path, step):
+    """/clock 이 멈추면 명령이 와도 cmd_timeout_sec 안팎에 서고, 다시 가면 0 부터 가속한다."""
+    r = Rig(tmp_path, params=("use_sim_time:=true",))
+    try:
+        clock = publish_clock(r)
+        r.plug()
+        r.speed = 3.0
+        r.wait_drive(FULL_US)
+        clock["step"] = step
+        stopped = time.monotonic()
+        r.wait_drive(NEUTRAL_US, 2.0)
+        first = next(t for t, us in r.board.drives(stopped) if us == NEUTRAL_US)
+        assert first - stopped < 0.6  # cmd_timeout_sec 0.3 + 여유
+        assert_stays_neutral(r)
+        resumed = time.monotonic()
+        clock["step"] = 0.02
+        r.wait_drive(FULL_US)
+        assert_ramps_from_neutral(r.board.drives(resumed - 0.05))  # 다시 가기 직전 중립 줄부터
+    finally:
+        r.close()
+
+
+@pytest.mark.parametrize(
+    ("step", "every"),
+    [(0.02, 50), (1.0, 50), (0.001, 1), (0.02, 10)],
+    ids=["one_step_per_second", "clock_1hz", "rate_0.05", "quick_steps"],
+)
+def test_no_drive_while_sim_clock_is_not_running(tmp_path, step, every):
+    """한 걸음씩 넘기기, 뜸한 /clock, 아주 느린 재생에서는 시각이 바뀌어도 명령대로 구동하지 않는다."""
+    r = Rig(tmp_path, params=("use_sim_time:=true",))
+    try:
+        clock = publish_clock(r)
+        clock.update(step=step, every=every)
+        r.plug()
+        r.speed = 3.0
+        assert wait_until(lambda: r.board.drives(), 10.0), r.log()
+        assert_stays_neutral(r, 4.0)
+        clock.update(step=0.02, every=1)  # 제대로 가면 구동한다 (시험이 다른 이유로 통과한 것이 아님)
+        r.wait_drive(FULL_US)
+    finally:
+        r.close()
+
+
+def test_slow_replay_loop_does_not_drive(tmp_path):
+    """아주 느린 재생을 되풀이할 때, 시각이 뒤로 뛴 크기를 빠르기로 착각해 잠깐 구동하지 않는다."""
+    r = Rig(tmp_path, params=("use_sim_time:=true",))
+    try:
+        publish_clock(r).update(step=0.001, loop=100.15)  # 0.05 배속, 약 3 초마다 처음으로
+        r.plug()
+        r.speed = 3.0
+        assert wait_until(lambda: r.board.drives(), 10.0), r.log()
+        assert_stays_neutral(r, 7.0)
+    finally:
+        r.close()
+
+
+def test_replay_loop_stops_briefly_and_drives_again(tmp_path):
+    """보통 속도로 되풀이하면 처음으로 돌아갈 때 잠깐 서고, 0 부터 다시 가속한다."""
+    r = Rig(tmp_path, params=("use_sim_time:=true",))
+    try:
+        clock = publish_clock(r)
+        r.plug()
+        r.speed = 3.0
+        r.wait_drive(FULL_US)
+        looped = time.monotonic()
+        clock["now"] = 100.0
+        r.wait_drive(NEUTRAL_US, 1.0)
+        stopped = next(t for t, us in r.board.drives(looped) if us == NEUTRAL_US)
+        r.wait_drive(FULL_US)
+        assert_ramps_from_neutral(r.board.drives(stopped))
+    finally:
+        r.close()
+
+
+def test_use_sim_time_changed_while_driving(rig):
+    """주행 중 use_sim_time 을 켜면 /clock 이 없으니 서고, 끄면 0 부터 다시 가속한다."""
+    rig.plug()
+    rig.speed = 3.0
+    rig.wait_drive(FULL_US)
+    assert rig.set_param("use_sim_time", True).successful
+    rig.wait_drive(NEUTRAL_US, 1.0)
+    assert_stays_neutral(rig)
+    released = time.monotonic()
+    assert rig.set_param("use_sim_time", False).successful
+    rig.wait_drive(FULL_US)
+    assert_ramps_from_neutral(rig.board.drives(released - 0.05))
+
+
 def test_command_loss_stops(rig):
     rig.plug()
     rig.speed = 3.0
@@ -337,6 +536,7 @@ from control_driver import control_node
 def again():
     os.kill(os.getpid(), signal.SIGINT)
     os.kill(os.getpid(), signal.SIGTERM)
+    os.kill(os.getpid(), signal.SIGHUP)
 
 spin, shutdown = rclpy.spin, control_node.ControlNode.shutdown
 
@@ -361,7 +561,7 @@ control_node.main()
 """
 
 
-@pytest.mark.parametrize("first", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("first", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
 @pytest.mark.parametrize("where", ["unwinding", "before_neutral", "wrapped"])
 def test_second_signal_does_not_cut_shutdown(tmp_path, where, first):
     rig = Rig(tmp_path, code=f"WHERE = {where!r}\n{SECOND_SIGINT}")
@@ -377,7 +577,7 @@ def test_second_signal_does_not_cut_shutdown(tmp_path, where, first):
         rig.close()
 
 
-@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
 def test_one_signal_ends_node_when_board_stops_reading(tmp_path, sig):
     """쓰기가 막힌 상태에서도 신호 한 번으로 끝난다 (두 번째는 무시하므로 종료가 막히면 안 된다)."""
     rig = Rig(tmp_path, params=("send_rate_hz:=2000.0",))  # 포트 버퍼를 빨리 채운다
@@ -385,15 +585,7 @@ def test_one_signal_ends_node_when_board_stops_reading(tmp_path, sig):
         board = rig.plug()
         rig.speed = 3.0
         rig.wait_drive(FULL_US)
-        board._stop.set()  # 포트는 열어 둔 채 읽기를 멈춘다
-        board._thread.join()
-        assert rig.get_cli.wait_for_service(5.0)
-        deadline = time.monotonic() + 30.0
-        while True:  # 쓰기가 막혀 서비스에 답하지 못할 때까지
-            future = rig.get_cli.call_async(GetParameters.Request(names=["baud"]))
-            if not wait_until(future.done, 1.0):
-                break
-            assert time.monotonic() < deadline, "쓰기가 막히지 않음"
+        rig.block_writes()
         rig.proc.send_signal(sig)
         assert rig.proc.wait(5.0) == 0, rig.log()
     finally:
@@ -467,3 +659,83 @@ def test_launch_death_stops_node(tmp_path, sig):
         except ProcessLookupError:
             pass
         rig.close()
+
+
+# ── SIGHUP 을 무시하고 띄운 경우 (nohup) ──
+def test_ignored_hangup_stays_ignored(tmp_path):
+    code = "import signal; signal.signal(signal.SIGHUP, signal.SIG_IGN); from control_driver import control_node; control_node.main()"
+    rig = Rig(tmp_path, code=code)
+    try:
+        rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US)
+        rig.proc.send_signal(signal.SIGHUP)
+        time.sleep(1.0)
+        assert rig.proc.poll() is None, rig.log()
+        assert rig.board.drives()[-1][1] == FULL_US
+    finally:
+        rig.close()
+
+
+# ── 주행 중 막힌 쓰기 ──
+def test_blocked_write_reconnects_and_ramps(tmp_path):
+    rig = Rig(tmp_path, params=("send_rate_hz:=2000.0",))
+    try:
+        board = rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US)
+        rig.block_writes()
+        assert wait_until(lambda: "쓰기 오류" in rig.log(), 5.0), rig.log()
+        assert rig.get_param("baud") == 115200  # 다시 답한다
+        board.lines.clear()  # 막히기 전에 받은 줄은 빼고 본다
+        resume_reading(board)
+        rig.wait_drive(FULL_US, 20.0)
+        assert_ramps_from_neutral(rig.board.drives())
+    finally:
+        rig.close()
+
+
+def test_launch_death_while_write_blocked_ends_node(tmp_path):
+    launcher = subprocess.Popen(["sleep", "60"])
+    rig = Rig(tmp_path, params=("send_rate_hz:=2000.0", f"launch_pid:={launcher.pid}"))
+    try:
+        rig.plug()
+        rig.speed = 3.0
+        rig.wait_drive(FULL_US)
+        rig.block_writes()
+        launcher.kill()
+        assert rig.proc.wait(12.0) == 0, rig.log()
+    finally:
+        launcher.kill()
+        launcher.wait()
+        rig.board = None  # 읽기를 멈춘 보드는 unplug 가 아무것도 하지 않는다
+        rig.close()
+
+
+@pytest.mark.parametrize("pause, survives", [(0.4, True), (2.0, False)])
+def test_write_waits_for_short_pause_only(tmp_path, pause, survives):
+    """정상 보드가 잠깐 못 읽는 것으로는 끊지 않고, 오래 안 읽으면 끊는다."""
+    port = str(tmp_path / "port")
+    board = FakeBoard(port)
+    link = control_node.SerialLink(port, 115200, rclpy.logging.get_logger("control_test"))
+    try:
+        assert wait_until(lambda: link.connected, 10.0)
+        stop_reading(board)
+        writer = threading.Thread(target=link.write, args=("#\n" * 100_000,), daemon=True)  # 버퍼보다 크게
+        writer.start()
+        time.sleep(pause)
+        assert writer.is_alive() == survives, "0.4 s 에는 기다리는 중, 2 s 에는 이미 포기했어야 함"
+        if survives:
+            resume_reading_keeping_data(board)
+        writer.join(5.0)
+        assert not writer.is_alive()
+        assert link.connected == survives
+    finally:
+        link.close()
+        board.unplug()
+
+
+def resume_reading_keeping_data(board: FakeBoard) -> None:
+    board._stop.clear()
+    board._thread = threading.Thread(target=board._run, daemon=True)
+    board._thread.start()

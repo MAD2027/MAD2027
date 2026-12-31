@@ -42,10 +42,10 @@ def test_scale5_starts_node(share, monkeypatch):
 
 
 def test_vehicle_without_config_is_skipped(share, monkeypatch):
-    """통합 런치에서 vehicle:=xe26 을 골라도 오류 없이 제어만 빠진다."""
+    """통합 런치에서 vehicle:=xe26 을 골라도 오류 없이 제어만 빠지고, 빠진 사실은 상태로 알린다."""
     from launch.actions import LogInfo
     from launch_ros.actions import Node
 
     actions = expand(share, monkeypatch, vehicle="xe26")
-    assert not any(isinstance(a, Node) for a in actions)
-    assert len(actions) == 1 and isinstance(actions[0], LogInfo)
+    assert [a.node_executable for a in actions if isinstance(a, Node)] == ["control_missing"]
+    assert any(isinstance(a, LogInfo) for a in actions)
