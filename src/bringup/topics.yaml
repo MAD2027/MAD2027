@@ -1,0 +1,7 @@
+# 시스템 공통 토픽. 항목의 뜻은 docs/INTERFACES.md. 고친 뒤 ./mad topic sync
+title: 시스템 공통
+topics:
+  - {topic: /tf, type: tf2_msgs/msg/TFMessage, pub: gps, sub: [모두], rate: "-", status: 사용 중, note: "map→odom→base_link (`/ego_state` 와 같은 값)"}
+  - {topic: /tf_static, type: tf2_msgs/msg/TFMessage, pub: 통합 런치, sub: [모두], rate: 한 번, status: 사용 중, note: base_link → 센서}
+  - {topic: /system/status, type: mad_interfaces/msg/NodeStatus, pub: 모든 노드, sub: [system_monitor, 앱], rate: 1Hz 이상, status: 사용 중, note: "연산 장치 상태는 `system_monitor` 가 `team: system` 으로 낸다"}
+  - {topic: /robot_description, type: std_msgs/msg/String, pub: 통합 런치, sub: [앱], rate: 한 번, status: 사용 중, note: "transient_local. `viewer:=true` 일 때"}

@@ -1,0 +1,77 @@
+"""./mad new (templates/new_package.py): 자유로운 폴더·패키지 이름, 프리셋, 안내."""
+
+import ast
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+from mad_bringup.launch_registry import parse_manifest
+
+SCRIPT = Path(__file__).resolve().parents[4] / "templates" / "new_package.py"
+spec = importlib.util.spec_from_file_location("new_package", SCRIPT)
+new_package = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(new_package)
+
+
+@pytest.fixture
+def root(tmp_path):
+    for area in ("camera", "gps", "control"):
+        (tmp_path / "src" / area).mkdir(parents=True)
+    return tmp_path
+
+
+@pytest.mark.parametrize("argv", [[], ["gps"]])
+def test_missing_arguments_print_korean_usage(argv, capsys):
+    assert new_package.main(argv) == 2
+    err = capsys.readouterr().err
+    assert "사용법: ./mad new <폴더> <패키지>" in err
+    assert "예) ./mad new" in err
+    for name in ("camera", "gps", "lidar", "control"):
+        assert name in err
+
+
+@pytest.mark.parametrize("area, package", [("planning", "path_planner"), ("camera", "my_node"), ("parking2", "parking2_main")])
+def test_any_name_works_and_touches_only_its_folder(root, area, package):
+    assert new_package.main([area, package], root) == 0
+    made = [p for p in root.rglob("*") if p.is_file()]
+    assert made and all(p.is_relative_to(root / "src" / area / package) for p in made)
+    for path in made:
+        text = path.read_text(encoding="utf-8")
+        assert not new_package.re.search(r"@[A-Z_]+@", text), path
+        if path.suffix == ".py":
+            ast.parse(text)
+
+
+@pytest.mark.parametrize("preset", new_package.presets())
+def test_new_package_does_not_start_by_itself(root, preset):
+    folder = new_package.create(root, "planning", "path_planner", preset)
+    item = parse_manifest((folder / "package.xml").read_text(encoding="utf-8"), "x")
+    assert (item.package, item.area, item.auto) == ("path_planner", "planning", False)
+    assert item.hardware == (preset == "control")
+    assert (folder / "launch" / item.file).is_file()
+
+
+def test_like_uses_other_preset(root):
+    assert new_package.main(["parking", "rear_view", "--like", "camera"], root) == 0
+    assert "/camera/image_raw" in (root / "src/parking/rear_view/config/parking.yaml").read_text(encoding="utf-8")
+
+
+def test_typo_of_existing_folder_is_asked_back(root, capsys):
+    assert new_package.main(["camra", "camera_lane"], root) == 1
+    assert "camera" in capsys.readouterr().err
+    assert not (root / "src/camra").exists()
+    assert new_package.main(["camra", "camera_lane", "--new-area"], root) == 0
+
+
+@pytest.mark.parametrize("area, package", [("Camera", "x_y"), ("camera", "내패키지"), ("camera", "a-b"), ("camera", "json"), ("camera", "numpy"), ("camera", "pytest"), ("../x", "abc")])
+def test_bad_names_are_rejected(root, area, package):
+    before = list(root.rglob("*"))
+    assert new_package.main([area, package], root) == 1
+    assert list(root.rglob("*")) == before
+
+
+def test_same_package_name_in_another_folder_is_rejected(root, capsys):
+    assert new_package.main(["planning", "path_planner"], root) == 0
+    assert new_package.main(["camera", "path_planner"], root) == 1
+    assert "src/planning/path_planner" in capsys.readouterr().err

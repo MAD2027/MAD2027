@@ -1,0 +1,6 @@
+# src/control 이 내는 토픽. 항목의 뜻은 docs/INTERFACES.md. 고친 뒤 ./mad topic sync
+title: 제어
+topics:
+  - {topic: /control/cmd, type: ackermann_msgs/msg/AckermannDriveStamped, sub: [control_driver, mad_sim], rate: 10Hz 이상, status: 사용 중, note: "0.3 s 넘게 끊기면 정지. `mad_sim` 은 source:=sim 일 때만 받는다"}
+  - {topic: /control/debug, type: mad_interfaces/msg/ControlDebug, sub: [앱, 비교 도구], rate: 제어 주기, note: "`actual_steering` 은 `/vehicle/state` 의 `steering_angle` 을 옮겨 적는다"}
+  - {topic: /vehicle/state, type: mad_interfaces/msg/VehicleState, pub: control_driver, sub: [control, gps, 앱, 비교 도구], rate: 보드 보고 주기 (20Hz 이상), note: "source:=sim 이면 `mad_sim` 이 낸다"}

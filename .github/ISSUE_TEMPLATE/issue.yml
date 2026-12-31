@@ -14,7 +14,8 @@ body:
   - type: dropdown
     id: team
     attributes:
-      label: 담당 팀
+      label: 담당 폴더
+      description: src/ 아래 폴더. 목록에 없으면 '그 밖의 폴더' 를 고르고 내용에 이름을 적어 주세요.
       options:
         - camera
         - gps
@@ -22,6 +23,7 @@ body:
         - control
         - fusion
         - 공용
+        - 그 밖의 폴더
     validations:
       required: true
   - type: textarea

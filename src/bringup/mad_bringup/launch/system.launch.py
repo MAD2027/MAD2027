@@ -1,12 +1,12 @@
 """전체 시스템 통합 런치.
 
-각 팀은 자기 패키지에 `<패키지>/launch/<이름>.launch.py` 를 만들고,
-통합할 준비가 되면 아래 TEAM_LAUNCHES 에 한 줄 추가하는 PR 을 올린다.
-설치되지 않은 패키지는 건너뛰므로 일부 팀만 있어도 실행된다.
+이 파일에는 팀·패키지 목록이 없다. 각 패키지가 자기 package.xml 의 <export> 에 <mad_launch .../> 한 줄로 등록하고
+(`./mad new` 가 넣어 준다), 준비가 되면 auto 를 true 로 바꾼다. 항목의 뜻은 mad_bringup/launch_registry.py.
+빌드한 패키지만 찾으므로 일부 팀만 있어도 실행된다.
 
   ros2 launch mad_bringup system.launch.py                     # 실제 센서, 1/5 스케일카
   ros2 launch mad_bringup system.launch.py vehicle:=xe26       # 금색차 (config/static_tf/xe26.yaml)
-  ros2 launch mad_bringup system.launch.py only:=gps           # GPS 팀 런치만 (+ 상태 감시, static TF)
+  ros2 launch mad_bringup system.launch.py only:=gps           # gps 폴더의 런치만 (+ 상태 감시, static TF)
   ros2 launch mad_bringup system.launch.py only:=gps,lidar,fusion
   ros2 launch mad_bringup system.launch.py use_sim_time:=true  # rosbag 재생 (재생 명령은 docs/INTEGRATION.md 3단계)
   ros2 launch mad_bringup system.launch.py viewer:=true        # + 뷰어 연결(foxglove_bridge, 포트 8765)과 차량 모델
@@ -16,8 +16,8 @@
 
 use_sim_time, vehicle, source, fake 는 이 런치의 노드와 포함하는 모든 팀 런치에 전달된다.
 팀 런치는 source 가 real 이 아니면 자기 센서 드라이버를 띄우지 않는다 (mad_sim 이 같은 토픽으로 발행).
-rosbag 재생(use_sim_time:=true)·source:=sim·fake:=true 때는 차를 실제로 움직이는 런치(HARDWARE_TEAMS)를 띄우지 않는다.
-꼭 필요하면 only:=control 처럼 이름으로 고른다.
+rosbag 재생(use_sim_time:=true)·source:=sim·fake:=true 때는 차를 실제로 움직이는 런치(hardware="true")를 띄우지 않는다.
+꼭 필요하면 only:=control_driver 처럼 패키지 이름으로 고른다 (폴더 이름으로는 띄우지 않는다).
 """
 
 import os
@@ -25,6 +25,7 @@ import os
 from ament_index_python.packages import (
     PackageNotFoundError,
     get_package_share_directory,
+    get_packages_with_prefixes,
 )
 from launch import LaunchDescription
 from launch.actions import (
@@ -37,25 +38,10 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from mad_bringup.description import vehicle_urdf
+from mad_bringup.launch_registry import TeamLaunch, discover, select
 from mad_bringup.static_tf import load_static_transforms
 from mad_bringup.topic_watch import load_watched
 from mad_bringup.vehicle import load_vehicle
-
-# (팀, 패키지 이름, launch 파일 이름). only:= 에는 팀 이름이나 패키지 이름을 쓴다.
-TEAM_LAUNCHES = [
-    ("fusion", "mad_fusion", "fusion.launch.py"),  # 센서 융합 (4팀 공동)
-    # 아래는 예시. 주석을 풀고 가운데를 내 패키지 이름으로 바꾼다
-    # ("camera", "camera_lane", "camera.launch.py"),
-    # ("gps", "gps_localization", "gps.launch.py"),
-    # ("lidar", "lidar_obstacle", "lidar.launch.py"),
-    ("control", "control_driver", "control.launch.py"),  # 1/5 스케일카 제어 (설정 없는 차량은 스스로 건너뜀)
-]
-
-# 차를 실제로 움직이는 팀. rosbag 재생·source:=sim·fake:=true 때는 only:= 로 직접 고르지 않으면 띄우지 않는다.
-HARDWARE_TEAMS = {"control"}
-
-# 오류·경고 문구에 넣는 등록 위치
-THIS_FILE = "src/bringup/mad_bringup/launch/system.launch.py"
 
 # 센서 입력 출처: real(실차 센서) / sim(시뮬레이터, 차량 거동도 시뮬레이션) / hil(시뮬레이터 센서 + 실물 액추에이터)
 SOURCES = ("real", "sim", "hil")
@@ -66,25 +52,9 @@ def parse_only(text: str) -> set[str]:
     return {x.strip() for x in text.split(",") if x.strip()}
 
 
-def select_launches(only: set[str], sim_time: bool = False) -> list[tuple[str, str, str]]:
-    if not only:
-        return [item for item in TEAM_LAUNCHES if not (sim_time and item[0] in HARDWARE_TEAMS)]
-    known = {name for team, package, _ in TEAM_LAUNCHES for name in (team, package)}
-    teams = {"camera", "gps", "lidar", "control", "fusion"} | {team for team, _, _ in TEAM_LAUNCHES}
-    unknown = only - known - teams
-    if unknown:
-        raise ValueError(
-            f"only:= 에 모르는 이름: {', '.join(sorted(unknown))}\n"
-            f"  쓸 수 있는 팀 이름: {', '.join(sorted(teams))}\n"
-            f"  쓸 수 있는 패키지 이름: {', '.join(sorted(package for _, package, _ in TEAM_LAUNCHES))}\n"
-            f"  새 패키지라면 {THIS_FILE} 의 TEAM_LAUNCHES 에 먼저 한 줄 추가합니다."
-        )
-    return [item for item in TEAM_LAUNCHES if item[0] in only or item[1] in only]
-
-
-def unregistered(only: set[str]) -> set[str]:
-    """only:= 로 골랐지만 TEAM_LAUNCHES 에 아직 없는 팀."""
-    return only - {name for team, package, _ in TEAM_LAUNCHES for name in (team, package)}
+def installed_launches() -> list[TeamLaunch]:
+    """빌드·설치된 패키지 가운데 <mad_launch> 로 등록한 것."""
+    return discover([os.path.join(prefix, "share", name) for name, prefix in get_packages_with_prefixes().items()])
 
 
 def _true(text: str) -> bool:
@@ -104,6 +74,7 @@ def _launch_setup(context, *args, **kwargs):
         raise ValueError(f"source:={source} 는 쓸 수 없습니다. 쓸 수 있는 값: {', '.join(SOURCES)}")
     fake = _true(LaunchConfiguration("fake").perform(context))
     no_hardware = sim or source == "sim" or fake
+    launches, skipped = select(installed_launches(), only, no_hardware)
 
     actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
@@ -125,7 +96,7 @@ def _launch_setup(context, *args, **kwargs):
         choices = sorted(f[: -len(".yaml")] for f in os.listdir(os.path.dirname(tf_file)) if f.endswith(".yaml"))
         raise ValueError(f"vehicle:={vehicle} 의 장착 위치 파일이 없습니다. 쓸 수 있는 값: {', '.join(choices)}")
     actions.append(
-        LogInfo(msg=f"[bringup] 차량 {vehicle}, 입력 {'가짜(fake)' if fake else source}, 팀 런치 {', '.join(sorted(only)) if only else '전체'}")
+        LogInfo(msg=f"[bringup] 차량 {vehicle}, 입력 {'가짜(fake)' if fake else source}, 실행할 패키지: {', '.join(item.package for item in launches) or '없음'}")
     )
     for tf in load_static_transforms(tf_file):
         actions.append(
@@ -172,23 +143,11 @@ def _launch_setup(context, *args, **kwargs):
             )
         )
 
-    if no_hardware and not only:
-        why = "use_sim_time" if sim else "source:=sim" if source == "sim" else "fake:=true"
-        for team, package, _ in TEAM_LAUNCHES:
-            if team in HARDWARE_TEAMS:
-                actions.append(LogInfo(msg=f"[bringup] {why} 이라 {package} 건너뜀 (필요하면 only:={team})"))
-    # 고른 팀의 런치가 아직 등록되지 않았으면 알린다 (조용히 빠지면 떠 있는 줄 안다)
-    for team in sorted(unregistered(only)):
-        actions.append(
-            LogInfo(msg=f"[bringup] ⚠️ {team} 팀 런치가 TEAM_LAUNCHES 에 없어 띄우지 않음 (등록할 파일: {THIS_FILE}). 등록 전에는 ros2 launch <내패키지> {team}.launch.py")
-        )
-    for _team, package, launch_file in select_launches(only, no_hardware):
-        try:
-            team_share = get_package_share_directory(package)
-        except PackageNotFoundError:
-            actions.append(LogInfo(msg=f"[bringup] {package} 미설치 - 건너뜀"))
-            continue
-        path = os.path.join(team_share, "launch", launch_file)
+    # 조용히 빠지면 떠 있는 줄 안다
+    for item, why in skipped:
+        actions.append(LogInfo(msg=f"[bringup] {item.package} 건너뜀: {why}"))
+    for item in launches:
+        path = os.path.join(get_package_share_directory(item.package), "launch", item.file)
         actions.append(
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(path),
@@ -206,7 +165,7 @@ def generate_launch_description() -> LaunchDescription:
                 "vehicle", default_value="scale5", description="차량: scale5(1/5 스케일카) / xe26(금색차)"
             ),
             DeclareLaunchArgument(
-                "only", default_value="", description="이 팀만 실행 (쉼표 구분, 예: gps,lidar). 비우면 전체"
+                "only", default_value="", description="이 폴더나 패키지만 실행 (쉼표 구분, 예: gps,lidar). 비우면 auto=true 인 것 전체"
             ),
             DeclareLaunchArgument(
                 "source", default_value="real", description="센서 입력: real(실차) / sim(시뮬레이터) / hil(시뮬레이터 센서 + 실물 액추에이터)"

@@ -8,17 +8,18 @@ ROS 2 Humble(Ubuntu 22.04) + Python/C++ + 아두이노 자율주행 프로젝트
 
 ```
 ./mad dev               개발 컨테이너에 들어간다 (노트북, 내 PC 터미널에서)
-./mad new <팀> <패키지> 새 팀 패키지 만들기 (노드·런치·설정·테스트가 들어 있어 바로 실행된다)
+./mad new <폴더> <패키지>  새 패키지 만들기 (노드·런치·설정·테스트가 들어 있어 바로 실행된다. 없던 폴더도 된다)
+./mad topic             폴더 사이의 토픽 목록 보기, 추가 (./mad topic add)
 ./mad build [패키지]    빌드 (패키지를 주면 그 패키지와 의존 패키지만)
 ./mad test [패키지]     빌드 후 테스트, 결과 요약
-./mad run [이름]        실행. 기본은 전체 시스템 (mad_bringup/launch/<이름>.launch.py)
+./mad run [이름]        실행. 이름이 없으면 전체, 폴더나 패키지 이름을 적으면 그것만
 ./mad record [이름]     공통 토픽을 bags/ 에 mcap 으로 녹화
                         --only 토픽... 을 붙이면 적은 토픽만 녹화 (예: ./mad record test --only /gps/fix)
 ./mad check             런치 전 하드웨어 점검 (센서 연결, GPS RTK 상태 등)
 ./mad devices           센서 장치 설정 설치 (처음 한 번)
 ```
 
-`dev`·`devices` 는 내 PC 터미널(또는 Orin)에서, `new`·`check` 는 어디서나, 나머지는 컨테이너 안이나 Orin 에서 실행합니다. 잘못된 곳에서 실행하면 어디서 하라고 알려 줍니다.
+`dev`·`devices` 는 내 PC 터미널(또는 Orin)에서, `new`·`topic`·`check` 는 어디서나, 나머지는 컨테이너 안이나 Orin 에서 실행합니다. 잘못된 곳에서 실행하면 어디서 하라고 알려 줍니다.
 
 ---
 
@@ -216,7 +217,7 @@ git push -u origin HEAD
 
 1. GitHub 저장소 페이지 → **Issues** → **New issue** → **작업 / 버그** 양식을 고릅니다.
 2. 제목은 할 일을 한 줄로 씁니다. 예: `차선 정보를 /camera/lane_info 로 발행`
-3. **종류**(기능 개발 / 버그 / 팀 간 메시지 변경), **담당 팀**, **내용**, **완료 조건**을 채웁니다.
+3. **종류**(기능 개발 / 버그 / 팀 간 메시지 변경), **담당 폴더**, **내용**, **완료 조건**을 채웁니다.
 4. 오른쪽 **Assignees** 에서 나를 지정하고 **Create** 를 누릅니다.
 5. 제목 옆에 생긴 번호(예: `#12`)를 기억해 둡니다. 커밋 메시지와 PR 에 씁니다.
 
@@ -244,7 +245,7 @@ git switch -c camera/lane-info
 git branch --show-current
 ```
 
-- **이름 규칙**: `팀/짧은설명`. 팀은 `camera`, `gps`, `lidar`, `control`, `fusion` 중 하나(공용 영역은 `shared`), 설명은 영어 소문자와 `-` 로 짧게 씁니다. 예: `gps/ntrip-reconnect`, `control/pid-gain`. 이슈 번호는 브랜치 이름이 아니라 커밋 메시지(`... (#12)`)에 씁니다.
+- **이름 규칙**: `팀/짧은설명`. 팀은 `src/` 아래 폴더 이름(공용 영역은 `shared`), 설명은 영어 소문자와 `-` 로 짧게 씁니다. 예: `gps/ntrip-reconnect`, `control/pid-gain`. 이슈 번호는 브랜치 이름이 아니라 커밋 메시지(`... (#12)`)에 씁니다.
 - 브랜치는 **내 PC 에만** 만들어집니다. GitHub 에는 4단계 `git push -u origin HEAD` 를 할 때 올라갑니다.
 - ②에서 바꾼 파일이 남아 있다고 나오면, 이전 작업을 먼저 커밋하거나 `git stash` 로 치워 둔 뒤 진행합니다. 잘 모르겠으면 팀원에게 묻습니다.
 - 이미 만든 브랜치로 돌아갈 때는 `-c` 없이 `git switch camera/lane-info` 입니다.
@@ -254,18 +255,26 @@ git branch --show-current
 
 #### 새 패키지 만들기
 
-팀 폴더(`src/camera` 등)에 아직 패키지가 없으면 먼저 만듭니다. 이름은 `팀_기능` 으로 짓습니다 (예: `camera_lane`, `gps_localization`).
+폴더(`src/camera` 등)에 아직 패키지가 없으면 먼저 만듭니다. 이름은 자유지만 저장소 안에서 겹치면 안 되므로 `폴더_기능` 을 권합니다 (예: `camera_lane`, `gps_localization`).
 
 ```bash
 # 컨테이너 터미널 (/ws)
 ./mad new camera camera_lane
 ./mad test camera_lane                                 # 만든 그대로 "✅ 테스트 통과" 가 나온다
 source /ws/install/setup.bash                          # 새 패키지를 처음 빌드한 터미널에서 한 번
-ros2 launch camera_lane camera.launch.py fake:=true    # 센서 없이 가짜 입력으로 실행
+./mad run camera_lane fake:=true                       # 센서 없이 가짜 입력으로 실행
 ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터미널에서 확인
 ```
 
 `./mad new` 를 쳤을 때 `❌ 이미 있는 패키지입니다` 가 나오면 팀에 그 패키지가 벌써 있는 것입니다. 그때는 `./mad new` 줄만 건너뛰고 다음 줄부터 이어서 합니다. 다른 패키지를 새로 만들려면 다른 이름(예: `camera_stopline`)을 씁니다.
+
+**없던 폴더도 그대로 만들 수 있습니다.** 따로 등록할 곳은 없습니다.
+
+```bash
+./mad new planning path_planner                 # src/planning/path_planner/ (범용 틀)
+./mad new parking rear_view --like camera       # 다른 폴더에서 카메라용 틀 쓰기 (camera, gps, lidar, control, generic)
+./mad topic add planning /planning/goal geometry_msgs/PoseStamped --sub control   # 다른 폴더에 보내는 토픽 등록
+```
 
 만들어진 파일 중 고칠 곳은 아래와 같습니다 (`src/camera/camera_lane/` 기준).
 
@@ -276,10 +285,10 @@ ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터
 | `config/camera.yaml` | 토픽 이름, 좌표계 등 파라미터. 실수는 `30` 이 아니라 `30.0` 으로 쓴다 |
 | `launch/camera.launch.py` | 런치. 센서 드라이버는 여기에 추가한다 |
 | `test/` | 테스트. `test_node.py` 는 메시지 필드 오타처럼 실행해야 드러나는 실수를 잡는다. `if` 로 갈라지는 곳은 경우마다 테스트를 추가한다. `docs/INTERFACES.md` 표의 토픽에 다른 타입을 발행하면 실패한다. `test_bad_input.py` 는 빈 입력·NaN·깨진 입력을 버리는지 본다. 버릴 조건이 늘면 `BAD_INPUTS` 에 한 줄 추가한다 |
-| `setup.py`, `package.xml` | 설치할 파일과 노드 이름, 의존성 |
+| `setup.py`, `package.xml` | 설치할 파일과 노드 이름, 의존성, 통합 런치 등록(`<mad_launch>`) |
 
 - **control 패키지**: 설정값을 바꿔 커밋할 때마다 `config/control.yaml` 의 `param_version` 을 올립니다 (`v1` → `v2`, [docs/DATA_RULES.md](docs/DATA_RULES.md)).
-- **새 패키지와 노드 추가 중 고르기**: 패키지 이름이 `팀_기능` 이므로, 내보내는 결과가 다른 기능(예: 차선과 신호등)은 새 패키지로 만듭니다. 같은 기능을 여러 노드로 나누는 경우(계산 코드·설정을 함께 씀)는 있던 패키지에 노드를 추가합니다.
+- **새 패키지와 노드 추가 중 고르기**: 내보내는 결과가 다른 기능(예: 차선과 신호등)은 새 패키지로 만듭니다. 같은 기능을 여러 노드로 나누는 경우(계산 코드·설정을 함께 씀)는 있던 패키지에 노드를 추가합니다.
 - **노드를 하나 더 만들 때**: `camera_lane/새노드.py` 를 만들고 `setup.py` 의 `entry_points` 에 `"새노드 = camera_lane.새노드:main",` 을 추가한 뒤 `./mad build camera_lane`. 빠뜨리면 `ros2 run` 이 `No executable found` 라고 합니다.
   - `entry_points` 말고도 함께 고칩니다: `launch/camera.launch.py` 에 `Node(...)` 한 줄(빠뜨리면 런치를 띄워도 새 노드만 안 뜸), `config/camera.yaml` 에 노드 이름(`super().__init__("...")` 에 쓴 이름)으로 된 최상위 항목(다른 노드 항목의 값은 적용되지 않음), 새로 `import` 하는 패키지가 있으면 `package.xml`.
 - **메시지 필드 보기**: `ros2 interface show mad_interfaces/msg/LaneInfo`. 배열 안의 메시지는 직접 봅니다 (`.../Obstacle`).
@@ -304,8 +313,8 @@ cd /ws
 
 - 실패하면 `❌` 위에 출력된 내용을 읽습니다. 자세한 기록은 `log/latest_test` 에 있습니다.
 - 새로 만든 노드를 직접 돌려 보려면 `ros2 run camera_lane <노드이름>` (처음 빌드한 터미널이면 먼저 `source /ws/install/setup.bash`), 다른 터미널에서 `ros2 topic list`, `ros2 topic echo <토픽>` 으로 확인합니다.
-- 센서를 꽂아 시험할 때는 먼저 `./mad check` 로 연결을 확인하고 런치를 띄웁니다. 센서가 없으면 `fake:=true` 를 붙입니다. 특정 팀 것만 띄우려면 `./mad run system only:=gps` (`TEAM_LAUNCHES` 에 등록한 뒤부터. 자세히는 [docs/INTEGRATION.md](docs/INTEGRATION.md) "필요한 것만 실행하기").
-- 전체 시스템에 넣을 준비가 되면 `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 내 런치를 한 줄 추가하는 PR 을 따로 올립니다 (패키지 PR 이 병합된 다음에). 자세한 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
+- 센서를 꽂아 시험할 때는 먼저 `./mad check` 로 연결을 확인하고 런치를 띄웁니다. 센서가 없으면 `fake:=true` 를 붙입니다. 내 것만 띄우려면 `./mad run <패키지>` (자세히는 [docs/INTEGRATION.md](docs/INTEGRATION.md) "필요한 것만 실행하기").
+- 전체 시스템에 넣을 준비가 되면 내 패키지의 `package.xml` 에서 `<mad_launch>` 의 `auto` 를 `true` 로 바꿉니다. 그 전에는 `./mad run` 에 저절로 들어가지 않습니다. 차를 실제로 움직이는 패키지면 `hardware` 도 `true` 여야 합니다. 자세한 절차는 [docs/INTEGRATION.md](docs/INTEGRATION.md).
 - 테스트를 지우거나 건너뛰게 만들어서 통과시키지 않습니다.
 
 ### 커밋하고 올리기 (4단계 자세히)
@@ -405,10 +414,11 @@ git pull origin main
 ```
 mad                      유일한 명령 스크립트
 docker/Dockerfile        노트북용 개발 이미지 (GitHub 이 만들어 ghcr.io/mad2027/mad-dev:humble 에 올림)
-templates/               ./mad new 가 쓰는 패키지 틀
+templates/               ./mad new 가 쓰는 패키지 틀 (presets/ 에 파일을 추가하면 틀이 늘어난다)
 orin/setup_orin.sh       Orin 설치 스크립트 (준비 중, #110)
 requirements.txt         pip 패키지 (버전 고정, 노트북·Orin 공통)
-src/camera|gps|lidar|control/   팀별 ROS 2 패키지
+src/<폴더>/              팀·기능별 ROS 2 패키지 (camera, gps, lidar, control …). 자유롭게 추가
+src/<폴더>/topics.yaml   그 폴더가 다른 폴더로 내는 토픽 목록 (./mad topic)
 src/fusion/              센서 융합·판단 (4팀 공동)
 src/sim/                 시뮬레이터 연동 (mad_sim, 지금은 빈 패키지)
 src/tools/               공통 도구 (mad_metrics: 실차·시뮬레이션 공통 지표)

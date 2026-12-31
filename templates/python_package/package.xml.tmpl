@@ -3,7 +3,7 @@
 <package format="3">
   <name>@PACKAGE@</name>
   <version>0.1.0</version>
-  <description>@TEAM@ 팀 패키지 (무엇을 하는지 한 줄로 바꾼다)</description>
+  <description>@TEAM@ 패키지 (무엇을 하는지 한 줄로 바꾼다)</description>
   <maintainer email="maintainers@example.com">maintainers</maintainer>
   <license>Apache-2.0</license>
 
@@ -19,5 +19,8 @@
 
   <export>
     <build_type>ament_python</build_type>
+    <!-- 통합 런치(./mad run) 등록. 준비가 되면 auto 를 true 로 바꾼다. 그 전에는 ./mad run @PACKAGE@ 로만 뜬다.
+         hardware 는 차를 실제로 움직이는 패키지(보드로 명령을 보냄)면 true: 재생·시뮬레이션·가짜 입력 때 저절로 뜨지 않는다 -->
+    <mad_launch area="@TEAM@" file="@TEAM@.launch.py" auto="false" hardware="@HARDWARE@"/>
   </export>
 </package>

@@ -1,0 +1,4 @@
+# 시뮬레이터만 내는 토픽. 실차 드라이버를 대신하는 토픽은 mad_sim/config/sim_topics.yaml. 고친 뒤 ./mad topic sync
+title: 시뮬레이션
+topics:
+  - {topic: /sim/ground_truth, type: nav_msgs/msg/Odometry, pub: mad_sim, sub: [비교 도구], rate: 시뮬레이터 주기, note: 시뮬레이터만 아는 정답값}

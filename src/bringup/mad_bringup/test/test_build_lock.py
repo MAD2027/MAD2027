@@ -73,3 +73,47 @@ def test_second_build_waits_for_the_first(tmp_path):
             p.kill()
         for pid in read(tmp_path / "leftover").split():
             subprocess.run(["kill", pid], capture_output=True)
+
+
+def test_build_clears_links_to_deleted_files(tmp_path):
+    """설정 파일이 지워진 main 을 받은 뒤의 빌드. 끊어진 링크가 남으면 "can't copy" 로 실패한다. 살아 있는 링크는 둔다."""
+    shutil.copy(REPO / "mad", tmp_path / "mad")
+    fake = tmp_path / "bin" / "colcon"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    config = tmp_path / "build" / "pkg" / "config"
+    config.mkdir(parents=True)
+    (tmp_path / "kept.yaml").touch()
+    (config / "kept.yaml").symlink_to(tmp_path / "kept.yaml")
+    (config / "deleted.yaml").symlink_to(tmp_path / "deleted.yaml")
+    env = dict(os.environ, PATH=f"{fake.parent}:{os.environ['PATH']}")
+    subprocess.run([str(tmp_path / "mad"), "build"], env=env, check=True, capture_output=True, timeout=20)
+    assert [p.name for p in config.iterdir()] == ["kept.yaml"]
+
+
+def test_build_starts_over_when_a_message_was_deleted(tmp_path):
+    """새 메시지가 있던 브랜치에서 main 으로 돌아온 뒤의 빌드. 메시지가 그대로면 빌드 결과를 지우지 않는다."""
+    shutil.copy(REPO / "mad", tmp_path / "mad")
+    fake = tmp_path / "bin" / "colcon"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    msg = tmp_path / "src/interfaces/mad_interfaces/msg"
+    idl = tmp_path / "build/mad_interfaces/rosidl_adapter/mad_interfaces/msg"
+    other = tmp_path / "build/camera_lane"
+    for folder in (msg, idl, other, tmp_path / "install/mad_interfaces"):
+        folder.mkdir(parents=True)
+    for name in ("Kept", "Deleted"):
+        (msg / f"{name}.msg").touch()
+        (idl / f"{name}.idl").touch()
+    env = dict(os.environ, PATH=f"{fake.parent}:{os.environ['PATH']}")
+
+    def build() -> str:
+        return subprocess.run([str(tmp_path / "mad"), "build"], env=env, check=True, capture_output=True, text=True, timeout=20).stdout
+
+    assert "처음부터" not in build() and idl.is_dir()
+    (msg / "Deleted.msg").unlink()
+    assert "Deleted" in build()
+    assert not (tmp_path / "build/mad_interfaces").exists() and not (tmp_path / "install/mad_interfaces").exists()
+    assert other.is_dir()

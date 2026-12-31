@@ -15,12 +15,14 @@ usage() {
 사용법: ./mad <명령> [인자]
 
   ./mad dev               개발 컨테이너에 들어간다 (노트북 전용, 이미 떠 있으면 그 안으로)
-  ./mad new <팀> <패키지> 새 팀 패키지 만들기. 바로 빌드·테스트·실행되는 노드·런치·설정·테스트가 들어 있다
-                          예) ./mad new camera camera_lane
+  ./mad new <폴더> <패키지>  새 패키지 만들기. 바로 빌드·테스트·실행되는 노드·런치·설정·테스트가 들어 있다
+                          예) ./mad new camera camera_lane   ./mad new planning path_planner (없던 폴더도 된다)
+  ./mad topic             폴더 사이의 토픽 목록 보기. 추가: ./mad topic add <폴더> <토픽> <타입>
+                          예) ./mad topic add planning /planning/goal geometry_msgs/PoseStamped --sub control
   ./mad build [패키지]    빌드. 패키지를 주면 그 패키지와 의존 패키지만
   ./mad test [패키지]     빌드 후 테스트하고 결과를 요약
-  ./mad run [이름] [인자] 실행. 기본은 system (mad_bringup/launch/<이름>.launch.py)
-                          예) ./mad run   ./mad run system use_sim_time:=true
+  ./mad run [이름] [인자] 실행. 이름이 없으면 전체, 폴더나 패키지 이름을 적으면 그것만
+                          예) ./mad run   ./mad run camera_lane fake:=true   ./mad run system use_sim_time:=true
   ./mad record [이름]     공통 토픽을 bags/<날짜_시각>_<이름> 에 mcap 으로 녹화
                           이름은 장소_코스_속도_파라미터버전 (예: school_loop_20kmh_v3)
                           --raw 를 붙이면 원본 영상·점군도 녹화 (학습 데이터용, 필요한 구간만)
@@ -31,7 +33,7 @@ usage() {
                           예) ./mad devices --lidar-iface eno1   (라이다 유선 LAN 고정 IP 도 설정)
 
 dev·devices 는 내 PC 터미널(또는 Orin)에서, build·test·run·record 는 컨테이너 안이나 Orin 에서,
-new·check 는 어디서나 실행한다.
+new·topic·check 는 어디서나 실행한다.
 EOF
 }
 
@@ -168,6 +170,10 @@ cmd_new() {
   exec python3 templates/new_package.py "$@"
 }
 
+cmd_topic() {
+  exec python3 src/bringup/mad_bringup/mad_bringup/topics.py "$@"
+}
+
 # 패키지 이름 오타를 바로 알려 준다
 check_packages() {
   local known p
@@ -176,7 +182,7 @@ check_packages() {
     if ! grep -qx -- "$p" <<<"$known"; then
       echo "❌ 없는 패키지: $p" >&2
       echo "   있는 패키지: $(sort <<<"$known" | xargs)" >&2
-      echo "   새로 만들려면: ./mad new <팀> <패키지>" >&2
+      echo "   새로 만들려면: ./mad new <폴더> <패키지>" >&2
       exit 1
     fi
   done
@@ -207,6 +213,19 @@ build_packages() {
     echo "⏳ 다른 터미널에서 빌드하는 중입니다. 끝나면 이어서 시작합니다 (그만두려면 Ctrl+C)."
     flock 9
   fi
+  # 저장소에서 지워진 설정·런치 파일은 build/ 에 끊어진 링크로 남아 빌드가 "can't copy" 로 실패한다. 그런 링크만 치운다
+  [ ! -d build ] || find build -xtype l -delete
+  # 메시지 파일이 지워지면(그 메시지가 없는 브랜치로 옮긴 때 포함) 이전 빌드가 옛 메시지를 계속 찾아 모든 노드가
+  # "undefined symbol" 로 죽는다. 메시지 패키지의 빌드 결과만 지우고 처음부터 빌드한다
+  local idl
+  for idl in build/mad_interfaces/rosidl_adapter/mad_interfaces/msg/*.idl; do
+    [ -e "$idl" ] || continue
+    if [ ! -e "src/interfaces/mad_interfaces/msg/$(basename "$idl" .idl).msg" ]; then
+      echo "ℹ️  지워진 메시지($(basename "$idl" .idl))가 있어 mad_interfaces 를 처음부터 빌드합니다."
+      rm -rf build/mad_interfaces install/mad_interfaces
+      break
+    fi
+  done
   # C++ 패키지(라이다 드라이버 등)는 Release 로 빌드한다 (MAD_BUILD_TYPE=Debug 로 바꿀 수 있음)
   # 9<&- : 빌드가 남기는 프로세스가 잠금을 계속 쥐지 않게
   colcon build --symlink-install "${sel[@]}" --cmake-args "-DCMAKE_BUILD_TYPE=${MAD_BUILD_TYPE:-Release}" 9<&-
@@ -272,10 +291,10 @@ cmd_run() {
   fi
   local dir
   dir=$(ros2 pkg prefix mad_bringup)/share/mad_bringup/launch
+  # 런치 이름이 아니면 폴더·패키지 이름으로 본다. 모르는 이름이면 통합 런치가 쓸 수 있는 이름을 알려 준다
   if [ ! -f "$dir/$name.launch.py" ]; then
-    echo "❌ 실행 파일이 없습니다: mad_bringup/launch/$name.launch.py" >&2
-    echo "   쓸 수 있는 이름: $(find "$dir" -name '*.launch.py' -printf '%f\n' | sed 's/\.launch\.py$//' | sort | xargs)" >&2
-    exit 1
+    set -- "only:=$name" "$@"
+    name=system
   fi
   exec ros2 launch mad_bringup "$name.launch.py" "$@"
 }
@@ -299,9 +318,9 @@ cmd_record() {
   local dir=${MAD_BAG_DIR:-bags}
   local out
   out=$dir/$(date +%Y%m%d_%H%M%S)_$name
-  # 녹화 토픽: mad_bringup/config/record_topics.yaml + 융합 입력 + EXTRA_TOPICS(공백 구분)
+  # 녹화 토픽: src/*/topics.yaml + 융합 입력 + EXTRA_TOPICS(공백 구분)
   local list topics
-  list=$(python3 src/bringup/mad_bringup/mad_bringup/record_topics.py "${raw[@]}" "${only[@]}") || exit 1
+  list=$(python3 src/bringup/mad_bringup/mad_bringup/topics.py record "${raw[@]}" "${only[@]}") || exit 1
   mapfile -t topics <<<"$list"
   mkdir -p "$dir"
   # 남은 용량이 100GB 아래면 경고 (41번 계획서 8.3절)
@@ -330,7 +349,7 @@ cmd_check() {
 }
 
 case "${1:-}" in
-  dev | new | build | test | run | record | check | devices)
+  dev | new | topic | build | test | run | record | check | devices)
     c=$1
     shift
     "cmd_$c" "$@"

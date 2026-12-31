@@ -1,4 +1,4 @@
-"""제어 런치 (통합 런치 mad_bringup/system.launch.py 의 TEAM_LAUNCHES 에서 포함될 수 있다).
+"""제어 런치 (통합 런치 mad_bringup/system.launch.py 에 package.xml 의 <mad_launch> 로 등록되어 있다).
 
   ros2 launch control_driver control.launch.py                  # 1/5 스케일카 (config/scale5.yaml)
   ros2 launch control_driver control.launch.py vehicle:=scale5 port:=/dev/ttyACM0

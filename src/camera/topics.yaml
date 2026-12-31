@@ -1,0 +1,11 @@
+# src/camera 가 내는 토픽과 카메라 드라이버 토픽. 항목의 뜻은 docs/INTERFACES.md. 고친 뒤 ./mad topic sync
+title: 카메라
+topics:
+  - {topic: /camera/image_raw, type: sensor_msgs/msg/Image, pub: usb_cam, sub: [camera], rate: 30Hz, record: raw, note: See3CAM_CU31}
+  # 상시 녹화는 원본 대신 압축 영상 (1시간 수백 GB → 수십 GB)
+  - {topic: /camera/image_raw/compressed, type: sensor_msgs/msg/CompressedImage, pub: usb_cam, sub: [녹화, 앱], rate: 30Hz, note: image_transport}
+  - {topic: /camera/camera_info, type: sensor_msgs/msg/CameraInfo, pub: usb_cam, sub: [camera], rate: 30Hz, note: 내부 보정값}
+  - {topic: /camera/lane_info, type: mad_interfaces/msg/LaneInfo, sub: [fusion, control, 앱], rate: 카메라 FPS}
+  - {topic: /camera/traffic_light, type: mad_interfaces/msg/TrafficLight, sub: [fusion, 앱], rate: 카메라 FPS}
+  - {topic: /camera/stop_line, type: mad_interfaces/msg/StopLine, sub: [fusion, 앱], rate: 카메라 FPS}
+  - {topic: /camera/debug_image/compressed, type: sensor_msgs/msg/CompressedImage, sub: [앱], rate: 10Hz 이하, note: 차선·신호등 인지 결과를 그린 영상}
