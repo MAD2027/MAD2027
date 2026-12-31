@@ -297,7 +297,9 @@ ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터
   add_executable(filter_node src/filter_node.cpp)
   ament_target_dependencies(filter_node rclcpp mad_interfaces)
   install(TARGETS filter_node DESTINATION lib/${PROJECT_NAME})
+  install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
   ```
+  런치는 `launch/lidar.launch.py` 로 만들고(다른 패키지의 것을 복사해 고칩니다), `package.xml` 의 `<export>` 안에 `<mad_launch area="lidar" file="lidar.launch.py" auto="false" hardware="false"/>` 를 넣으면 `./mad run lidar_filter` 로 실행됩니다.
   테스트의 `uncrustify` 형식 오류는 `ament_uncrustify --reformat src/lidar/lidar_filter` 로 자동 정리합니다.
 - `ros2 pkg create` 로 만든 Python 패키지에는 이 저장소와 기준이 다른 형식 검사(`test_flake8.py`, `test_pep257.py`, `test_copyright.py`)가 들어 있어 `./mad test` 가 실패할 수 있습니다. Python 은 `./mad new` 를 쓰세요.
 - **패키지를 지우거나 이름을 바꿨을 때**: `rm -rf build/<옛이름> install/<옛이름>` 도 해야 이전 결과가 남지 않습니다.

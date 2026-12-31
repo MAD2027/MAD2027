@@ -186,3 +186,13 @@ def test_add_warns_when_no_node_config_uses_the_name(repo, capsys):
     assert "config/planning.yaml (지금 /path_planner/output)" in capsys.readouterr().out
     assert main(["add", "planning", "/path_planner/output", "std_msgs/String"], repo) == 0
     assert "output_topic" not in capsys.readouterr().out
+
+
+def test_sync_resolves_a_conflict_inside_the_list_only(repo, capsys):
+    conflict = "<<<<<<< HEAD\n한쪽\n=======\n다른 쪽\n>>>>>>> main\n"
+    (repo / DOC).write_text(f"머리말\n{BEGIN}\n{conflict}{END}\n", encoding="utf-8")
+    assert main(["sync"], repo) == 0
+    assert "<<<<<<<" not in (repo / DOC).read_text(encoding="utf-8")
+    (repo / DOC).write_text(f"{conflict}{BEGIN}\n{END}\n", encoding="utf-8")
+    assert main(["sync"], repo) == 1
+    assert "목록 밖" in capsys.readouterr().err

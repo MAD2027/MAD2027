@@ -126,7 +126,7 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     parser = argparse.ArgumentParser(prog="./mad new", description="새 패키지 만들기")
     parser.add_argument("area", metavar="폴더", help="src/ 아래 폴더. 없으면 새로 만든다 (예: camera, planning)")
     parser.add_argument("package", metavar="패키지", help="패키지 이름 (예: camera_lane)")
-    parser.add_argument("--like", choices=presets(), help="쓸 틀. 기본은 폴더와 같은 이름, 없으면 generic")
+    parser.add_argument("--like", metavar="틀", help="쓸 틀. 기본은 폴더와 같은 이름, 없으면 generic")
     parser.add_argument("--new-area", action="store_true", help="비슷한 이름의 폴더가 있어도 새 폴더를 만든다")
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) < 2 and not {"-h", "--help"} & set(argv):
@@ -142,7 +142,10 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
         )
         return 2
     args = parser.parse_args(argv)
-    area, package = args.area, args.package
+    area, package = args.area.removeprefix("src/").rstrip("/"), args.package  # 탭으로 완성한 src/lidar/ 도 받는다
+    if args.like and args.like not in presets():
+        print(f"❌ {args.like} 틀이 없습니다. 쓸 수 있는 틀: {', '.join(presets())}", file=sys.stderr)
+        return 1
     known = areas(root)
     if error := check_name(area, package, [*known, area] if args.new_area else known):
         print(f"❌ {error}", file=sys.stderr)

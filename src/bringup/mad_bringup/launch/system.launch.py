@@ -52,29 +52,69 @@ def parse_only(text: str) -> set[str]:
     return {x.strip() for x in text.split(",") if x.strip()}
 
 
-def installed_launches() -> list[TeamLaunch]:
+ARGUMENTS = [
+    DeclareLaunchArgument("use_sim_time", default_value="false", description="rosbag 재생 시 true (--clock 필요)"),
+    DeclareLaunchArgument(
+        "vehicle", default_value="scale5", description="차량: scale5(1/5 스케일카) / xe26(금색차)"
+    ),
+    DeclareLaunchArgument(
+        "only", default_value="", description="이 폴더나 패키지만 실행 (쉼표 구분, 예: gps,lidar). 비우면 auto=true 인 것 전체"
+    ),
+    DeclareLaunchArgument(
+        "source", default_value="real", description="센서 입력: real(실차) / sim(시뮬레이터) / hil(시뮬레이터 센서 + 실물 액추에이터)"
+    ),
+    DeclareLaunchArgument(
+        "fake", default_value="false", description="true 면 센서 팀 노드가 가짜 입력으로 돈다 (센서 없는 노트북용)"
+    ),
+    DeclareLaunchArgument(
+        "viewer", default_value="false", description="true 면 뷰어 연결(foxglove_bridge)과 차량 모델을 띄운다"
+    ),
+    DeclareLaunchArgument("viewer_port", default_value="8765", description="foxglove_bridge 포트"),
+]
+
+
+def installed_launches() -> tuple[list[TeamLaunch], dict[str, str]]:
     """빌드·설치된 패키지 가운데 <mad_launch> 로 등록한 것."""
     return discover([os.path.join(prefix, "share", name) for name, prefix in get_packages_with_prefixes().items()])
 
 
-def _true(text: str) -> bool:
-    return text.strip().lower() in ("true", "1", "yes")
+def _flag(context, name: str) -> bool:
+    """true/false 인자. 오타(fake:=ture)를 false 로 보면 실제 모드로 떠서 차를 움직이는 노드까지 켜지므로 멈춘다."""
+    text = LaunchConfiguration(name).perform(context).strip().lower()
+    if text not in ("true", "1", "yes", "false", "0", "no"):
+        raise ValueError(f"{name}:={text} 는 쓸 수 없습니다. 쓸 수 있는 값: true, false")
+    value = text in ("true", "1", "yes")
+    context.launch_configurations[name] = str(value).lower()  # 노드 파라미터에도 같은 값이 가게
+    return value
+
+
+def _reject_unknown(context) -> None:
+    """ros2 launch 는 모르는 인자(fak:=true)를 말없이 버린다."""
+    if unknown := set(context.launch_configurations) - {arg.name for arg in ARGUMENTS}:
+        raise ValueError(f"모르는 인자: {', '.join(sorted(unknown))}. 쓸 수 있는 인자: {', '.join(arg.name for arg in ARGUMENTS)}")
 
 
 def _launch_setup(context, *args, **kwargs):
+    _reject_unknown(context)
     share = get_package_share_directory("mad_bringup")
     config = os.path.join(share, "config", "system.yaml")
     use_sim_time = LaunchConfiguration("use_sim_time")
     sim_time = {"use_sim_time": use_sim_time}
     vehicle = LaunchConfiguration("vehicle").perform(context)
     only = parse_only(LaunchConfiguration("only").perform(context))
-    sim = _true(use_sim_time.perform(context))
+    sim = _flag(context, "use_sim_time")
     source = LaunchConfiguration("source").perform(context).strip()
     if source not in SOURCES:
         raise ValueError(f"source:={source} 는 쓸 수 없습니다. 쓸 수 있는 값: {', '.join(SOURCES)}")
-    fake = _true(LaunchConfiguration("fake").perform(context))
+    fake = _flag(context, "fake")
     no_hardware = sim or source == "sim" or fake
-    launches, skipped = select(installed_launches(), only, no_hardware)
+    installed, broken = installed_launches()
+    if named := only & set(broken):
+        raise ValueError("\n".join(broken[name] for name in sorted(named)))
+    try:
+        launches, skipped = select(installed, only, no_hardware)
+    except ValueError as error:
+        raise ValueError("\n  ".join([str(error), *broken.values()])) from None
 
     actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
@@ -111,7 +151,7 @@ def _launch_setup(context, *args, **kwargs):
 
     # 뷰어 (41번 계획서 4.6절 0단계, 9.2절 1단계): 차량 모델(차량 제원 → URDF)과 foxglove_bridge.
     # 노트북·태블릿의 Foxglove 계열 뷰어(Lichtblick 등)에서 ws://<이 PC 주소>:<viewer_port> 로 접속한다.
-    if _true(LaunchConfiguration("viewer").perform(context)):
+    if _flag(context, "viewer"):
         spec = load_vehicle(vehicle, os.path.join(share, "config", "vehicle"))
         actions.append(
             Node(
@@ -144,6 +184,8 @@ def _launch_setup(context, *args, **kwargs):
         )
 
     # 조용히 빠지면 떠 있는 줄 안다
+    for why in broken.values():
+        actions.append(LogInfo(msg=f"[bringup] ⚠️ 띄우지 않음: {why}"))
     for item, why in skipped:
         actions.append(LogInfo(msg=f"[bringup] {item.package} 건너뜀: {why}"))
     for item in launches:
@@ -158,25 +200,4 @@ def _launch_setup(context, *args, **kwargs):
 
 
 def generate_launch_description() -> LaunchDescription:
-    return LaunchDescription(
-        [
-            DeclareLaunchArgument("use_sim_time", default_value="false", description="rosbag 재생 시 true (--clock 필요)"),
-            DeclareLaunchArgument(
-                "vehicle", default_value="scale5", description="차량: scale5(1/5 스케일카) / xe26(금색차)"
-            ),
-            DeclareLaunchArgument(
-                "only", default_value="", description="이 폴더나 패키지만 실행 (쉼표 구분, 예: gps,lidar). 비우면 auto=true 인 것 전체"
-            ),
-            DeclareLaunchArgument(
-                "source", default_value="real", description="센서 입력: real(실차) / sim(시뮬레이터) / hil(시뮬레이터 센서 + 실물 액추에이터)"
-            ),
-            DeclareLaunchArgument(
-                "fake", default_value="false", description="true 면 센서 팀 노드가 가짜 입력으로 돈다 (센서 없는 노트북용)"
-            ),
-            DeclareLaunchArgument(
-                "viewer", default_value="false", description="true 면 뷰어 연결(foxglove_bridge)과 차량 모델을 띄운다"
-            ),
-            DeclareLaunchArgument("viewer_port", default_value="8765", description="foxglove_bridge 포트"),
-            OpaqueFunction(function=_launch_setup),
-        ]
-    )
+    return LaunchDescription([*ARGUMENTS, OpaqueFunction(function=_launch_setup)])

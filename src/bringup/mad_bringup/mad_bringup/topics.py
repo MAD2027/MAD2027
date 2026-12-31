@@ -30,6 +30,7 @@ DOC = "docs/INTERFACES.md"
 BEGIN = "<!-- topics:begin (./mad topic sync 가 만든다. 직접 고치지 않는다) -->"
 END = "<!-- topics:end -->"
 
+CONFLICT_RE = re.compile(r"^(<{7}|>{7}) ", re.MULTILINE)
 TOPIC_RE = re.compile(r"(/[a-zA-Z_][a-zA-Z0-9_]*)+")
 TYPE_RE = re.compile(r"[a-z][a-z0-9_]*/msg/[A-Z][A-Za-z0-9]*")
 KEYS = {"topic", "type", "pub", "sub", "rate", "status", "record", "note"}
@@ -88,7 +89,7 @@ def _read(path: Path) -> dict:
 
 def _read_area(path: Path, where: str) -> dict:
     """src/<폴더>/topics.yaml. 잘못 적으면 그 폴더의 토픽이 문서와 녹화에서 조용히 빠지므로 여기서 멈춘다."""
-    if re.search(r"^(<{7}|>{7}) ", path.read_text(encoding="utf-8"), re.MULTILINE):
+    if CONFLICT_RE.search(path.read_text(encoding="utf-8")):
         raise ValueError(f"{where}: 병합 충돌 표시가 남아 있습니다. 양쪽 줄을 모두 남기고 <<<<<<<, =======, >>>>>>> 줄만 지운 뒤 ./mad topic sync 를 실행하세요")
     data = _read(path)
     if not isinstance(data, dict) or (unknown := set(data) - {"title", "topics"}):
@@ -190,7 +191,10 @@ def render_doc(text: str, root: Path = REPO) -> str:
 
 def sync(root: Path = REPO) -> None:
     doc = root / DOC
-    doc.write_text(render_doc(doc.read_text(encoding="utf-8"), root), encoding="utf-8")
+    text = render_doc(doc.read_text(encoding="utf-8"), root)
+    if CONFLICT_RE.search(text):  # 목록 안의 충돌은 다시 만들어 풀렸고, 사람이 쓴 글의 충돌만 남았다
+        raise ValueError(f"{DOC} 의 목록 밖에 병합 충돌 표시가 남아 있습니다. 그 부분을 고친 뒤 다시 실행하세요")
+    doc.write_text(text, encoding="utf-8")
 
 
 # ── 추가 ──

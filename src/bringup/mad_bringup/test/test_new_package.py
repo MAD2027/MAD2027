@@ -52,6 +52,13 @@ def test_new_package_does_not_start_by_itself(root, preset):
     assert (folder / "launch" / item.file).is_file()
 
 
+def test_tab_completed_path_and_unknown_preset(root, capsys):
+    assert new_package.main(["src/camera/", "camera_x"], root) == 0
+    assert (root / "src/camera/camera_x/package.xml").is_file()
+    assert new_package.main(["camera", "camera_y", "--like", "radar"], root) == 1
+    assert "generic" in capsys.readouterr().err
+
+
 def test_like_uses_other_preset(root):
     assert new_package.main(["parking", "rear_view", "--like", "camera"], root) == 0
     assert "/camera/image_raw" in (root / "src/parking/rear_view/config/parking.yaml").read_text(encoding="utf-8")

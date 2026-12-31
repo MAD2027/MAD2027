@@ -82,6 +82,7 @@ def expand(module, **configs):
 
     entities = module.generate_launch_description().entities
     context = LaunchContext()
+    context.launch_configurations.update(configs)
     for arg in (e for e in entities if isinstance(e, DeclareLaunchArgument)):
         value = configs.get(arg.name, "".join(s.perform(context) for s in arg.default_value))
         context.launch_configurations[arg.name] = value
@@ -287,13 +288,26 @@ def test_source_sim_needs_mad_sim(monkeypatch, tmp_path):
         expand(module, source="sim")
 
 
-def test_wrong_declaration_stops_the_launch(monkeypatch, tmp_path):
-    """hardware 를 빠뜨리면 차를 움직이는지 알 수 없다. 짐작해서 띄우지 않고 어느 파일인지 알린다."""
+def test_wrong_declaration_is_never_launched_but_does_not_block_others(monkeypatch, tmp_path):
+    """hardware 를 빠뜨리면 차를 움직이는지 알 수 없다. 짐작해서 띄우지 않고 알리되, 다른 팀의 실행은 막지 않는다."""
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
     line = '<mad_launch area="brake" file="brake.launch.py" auto="true"/>'
-    module = load_launch(monkeypatch, share, install(tmp_path, ("brake_board", "brake.launch.py", line)))
-    with pytest.raises(ValueError, match="brake_board/package.xml.*hardware"):
-        expand(module)
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path, ("brake_board", "brake.launch.py", line)))
+    actions = expand(module)[1]
+    assert set(included_packages(actions, ("brake_board", "mad_fusion", "control_driver"))) == {"mad_fusion", "control_driver"}
+    assert any("띄우지 않음" in text and "brake_board/package.xml" in text and "hardware" in text for text in log_texts(actions))
+    for name in ("brake_board", "brake"):
+        with pytest.raises(ValueError, match="brake_board/package.xml.*hardware"):
+            expand(module, only=name)
+
+
+@pytest.mark.parametrize("config, message", [({"fake": "ture"}, "fake:=ture"), ({"use_sim_time": "ture"}, "use_sim_time:=ture"), ({"fak": "true"}, "모르는 인자: fak")])
+def test_mistyped_argument_never_starts_the_real_car(monkeypatch, tmp_path, config, message):
+    """오타를 말없이 넘기면 실제 모드로 떠서 control_driver 까지 켜진다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
+    with pytest.raises(ValueError, match=message):
+        expand(module, **config)
 
 
 def test_fake_input_skips_hardware(monkeypatch, tmp_path):

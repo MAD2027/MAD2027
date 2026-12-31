@@ -11,7 +11,7 @@
 
 - `src/planning/topics.yaml` 에 한 줄이 추가되고, 아래 표·흐름도와 `./mad record` 의 녹화 목록에 함께 반영됩니다. 다른 파일은 고치지 않습니다.
 - 내용을 바꾸거나 지울 때는 `src/<폴더>/topics.yaml` 을 고치고 `./mad topic sync` 를 실행합니다. 잊으면 `./mad test` 가 알려 줍니다.
-- 병합할 때 이 문서의 목록이 충돌하면 어느 쪽이든 고른 뒤 `./mad topic sync` 를 실행합니다. **`topics.yaml` 이 충돌하면 양쪽 줄을 모두 남기고** 충돌 표시만 지웁니다. 충돌이 없었어도 병합한 뒤에는 `./mad topic sync` 를 한 번 실행합니다.
+- **병합할 때 이 문서가 충돌하면** 고를 필요 없이 `./mad topic sync` 를 실행하고 `git add docs/INTERFACES.md` 뒤 커밋합니다. `topics.yaml` 이 충돌하면 먼저 양쪽 줄을 모두 남기고 충돌 표시만 지웁니다. 충돌이 없었어도 병합한 뒤에는 `./mad topic sync` 를 한 번 실행합니다.
 - 폴더 안에서만 쓰는 토픽은 등록하지 않아도 됩니다.
 - 융합이 받아야 하면 `src/fusion/mad_fusion/config/fusion_inputs.yaml` 에도 적습니다.
 

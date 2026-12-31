@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from mad_bringup.launch_registry import TeamLaunch, discover, parse_manifest, select
+from mad_bringup.launch_registry import TeamLaunch, check, discover, parse_manifest, select
 
 SRC = Path(__file__).resolve().parents[3]
 
@@ -86,10 +86,37 @@ def test_unknown_name_lists_choices():
 
 def test_discover_reads_only_declared(tmp_path):
     for name, line in (("b_pkg", GOOD), ("a_pkg", GOOD), ("plain", "")):
-        (tmp_path / name).mkdir()
+        (tmp_path / name / "launch").mkdir(parents=True)
+        (tmp_path / name / "launch/planning.launch.py").touch()
         (tmp_path / name / "package.xml").write_text(manifest(line, name), encoding="utf-8")
     shares = [str(tmp_path / n) for n in ("b_pkg", "plain", "a_pkg", "missing")]
-    assert [item.package for item in discover(shares)] == ["a_pkg", "b_pkg"]
+    found, broken = discover(shares)
+    assert [item.package for item in found] == ["a_pkg", "b_pkg"] and not broken
+    # 하나가 잘못돼도 나머지는 그대로 찾는다
+    (tmp_path / "a_pkg/package.xml").write_text(manifest(GOOD.replace(' hardware="false"', ""), "a_pkg"), encoding="utf-8")
+    (tmp_path / "b_pkg/launch/planning.launch.py").unlink()
+    (tmp_path / "plain/package.xml").write_text(manifest(GOOD, "plain"), encoding="utf-8")
+    found, broken = discover(shares)
+    assert [item.package for item in found] == ["plain"] and set(broken) == {"a_pkg", "b_pkg"}
+    assert "hardware" in broken["a_pkg"] and "launch/planning.launch.py" in broken["b_pkg"]
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        (manifest(GOOD).replace("</export>", ""), "XML 문법 오류"),
+        (manifest(GOOD.replace('area="planning"', 'area="planing"')), 'area="planning"'),
+        (manifest(GOOD.replace("planning.launch", "plan.launch")), "launch/plan.launch.py"),
+        (manifest(GOOD.replace('auto="true"', 'auto="yes"')), 'file="planning.launch.py"'),
+    ],
+)
+def test_check_finds_mistakes_the_build_does_not(tmp_path, text, message):
+    folder = tmp_path / "planning/p"
+    (folder / "launch").mkdir(parents=True)
+    (folder / "launch/planning.launch.py").touch()
+    (folder / "package.xml").write_text(text, encoding="utf-8")
+    problems = check(tmp_path)
+    assert len(problems) == 1 and message in problems[0] and "src/planning/p/package.xml" in problems[0]
 
 
 def shipped() -> dict[str, tuple[TeamLaunch, Path]]:
@@ -101,9 +128,7 @@ def shipped() -> dict[str, tuple[TeamLaunch, Path]]:
 
 
 def test_shipped_declarations_match_files():
-    for item, folder in shipped().values():
-        assert (folder / "launch" / item.file).is_file(), f"{folder}: launch/{item.file} 가 없습니다"
-        assert folder.relative_to(SRC).parts[0] == item.area, f"{folder}: area 는 src/ 아래 폴더 이름과 같게 적습니다"
+    assert check(SRC) == []
 
 
 def test_control_driver_stays_hardware():

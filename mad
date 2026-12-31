@@ -229,6 +229,9 @@ build_packages() {
   # C++ 패키지(라이다 드라이버 등)는 Release 로 빌드한다 (MAD_BUILD_TYPE=Debug 로 바꿀 수 있음)
   # 9<&- : 빌드가 남기는 프로세스가 잠금을 계속 쥐지 않게
   colcon build --symlink-install "${sel[@]}" --cmake-args "-DCMAKE_BUILD_TYPE=${MAD_BUILD_TYPE:-Release}" 9<&-
+  # 빌드는 되지만 ./mad run 에서 빠지는 package.xml 실수를 여기서 알린다
+  local registry=src/bringup/mad_bringup/mad_bringup/launch_registry.py
+  [ ! -f "$registry" ] || python3 "$registry" src
   exec 9<&-
 }
 
@@ -281,7 +284,7 @@ cmd_test() {
 cmd_run() {
   need_ros run
   local name=system
-  if [ $# -gt 0 ] && [[ "$1" != *:=* ]]; then
+  if [ $# -gt 0 ] && [[ "$1" != *=* ]]; then
     name=${1%.launch.py}
     shift
   fi
@@ -289,6 +292,20 @@ cmd_run() {
     echo "❌ 아직 빌드하지 않았습니다. ./mad build 를 먼저 실행하세요." >&2
     exit 1
   fi
+  local arg p
+  for arg in "$@"; do
+    if [[ "$arg" != *:=* && "$arg" != -* ]]; then
+      echo "❌ 알 수 없는 인자: $arg" >&2
+      echo "   값은 이름:=값 으로 (예: fake:=true), 여러 폴더·패키지는 쉼표로 붙여 적습니다 (예: ./mad run lidar,gps)" >&2
+      exit 1
+    fi
+  done
+  for p in ${name//,/ }; do
+    if [ ! -d "install/$p" ] && compgen -G "src/*/$p/package.xml" >/dev/null; then
+      echo "❌ $p 은 아직 빌드하지 않았습니다. ./mad build $p 를 먼저 실행하세요." >&2
+      exit 1
+    fi
+  done
   local dir
   dir=$(ros2 pkg prefix mad_bringup)/share/mad_bringup/launch
   # 런치 이름이 아니면 폴더·패키지 이름으로 본다. 모르는 이름이면 통합 런치가 쓸 수 있는 이름을 알려 준다

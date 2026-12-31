@@ -13,8 +13,10 @@
 from __future__ import annotations
 
 import os
+import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from pathlib import Path
 
 TAG = "mad_launch"
 EXAMPLE = '<mad_launch area="폴더" file="폴더.launch.py" auto="true" hardware="false"/>'
@@ -33,7 +35,10 @@ def parse_manifest(text: str, where: str) -> TeamLaunch | None:
     """package.xml 내용 → 선언. 선언이 없으면 None."""
     if f"<{TAG}" not in text:  # 설치된 ROS 패키지 수백 개를 모두 해석하지 않는다
         return None
-    root = ET.fromstring(text)
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as error:
+        raise ValueError(f"{where}: XML 문법 오류 (열고 닫는 표시를 확인하세요): {error}") from error
     tags = root.findall(f"export/{TAG}")
     if not tags:  # 주석 안에만 있거나 <export> 밖에 적음
         if root.find(f".//{TAG}") is not None:
@@ -55,17 +60,48 @@ def parse_manifest(text: str, where: str) -> TeamLaunch | None:
     return TeamLaunch((root.findtext("name") or "").strip(), attrs["area"], attrs["file"], attrs["auto"] == "true", attrs["hardware"] == "true")
 
 
-def discover(shares: list[str]) -> list[TeamLaunch]:
-    """share/<패키지> 폴더 목록 → 선언한 패키지 목록 (패키지 이름 순)."""
-    found = []
+def discover(shares: list[str]) -> tuple[list[TeamLaunch], dict[str, str]]:
+    """share/<패키지> 폴더 목록 → (선언한 패키지 목록(이름 순), {선언이 잘못된 패키지: 이유}).
+
+    한 사람의 실수로 모두의 ./mad run 이 막히지 않게 잘못된 것은 따로 돌려준다. 그 패키지는 띄우지 않는다.
+    """
+    found, broken = [], {}
     for share in shares:
         path = os.path.join(share, "package.xml")
         if os.path.isfile(path):
-            with open(path, encoding="utf-8") as f:
-                item = parse_manifest(f.read(), path)
+            package = os.path.basename(share)
+            try:
+                item = parse_manifest(Path(path).read_text(encoding="utf-8"), f"{package}/package.xml")
+                if item and not os.path.isfile(os.path.join(share, "launch", item.file)):
+                    raise ValueError(f"{package}/package.xml: file 에 적은 launch/{item.file} 이 설치되지 않았습니다 (이름 오타, 또는 setup.py·CMakeLists.txt 의 launch 폴더 설치 확인)")
+            except ValueError as error:
+                broken[package] = str(error)
+                continue
             if item:
                 found.append(item)
-    return sorted(found, key=lambda item: item.package)
+    return sorted(found, key=lambda item: item.package), broken
+
+
+def check(src: Path) -> list[str]:
+    """src/ 안 package.xml 의 실수. 빌드는 통과하지만 ./mad run 에서 빠지는 것들."""
+    problems = []
+    for path in sorted(src.glob("**/package.xml")):
+        where, area = f"src/{path.relative_to(src)}", path.relative_to(src).parts[0]
+        try:
+            text = path.read_text(encoding="utf-8")
+            ET.fromstring(text)  # XML 이 깨지면 colcon 은 말없이 그 패키지를 빼고 빌드한다
+            item = parse_manifest(text, where)
+        except ET.ParseError as error:
+            problems.append(f"{where}: XML 문법 오류라 빌드에서 빠집니다: {error}")
+            continue
+        except ValueError as error:
+            problems.append(str(error).replace("폴더", area) if EXAMPLE in str(error) else str(error))
+            continue
+        if item and item.area != area:
+            problems.append(f'{where}: area="{item.area}" 는 src/ 아래 폴더 이름과 같게 적습니다: area="{area}"')
+        if item and not (path.parent / "launch" / item.file).is_file():
+            problems.append(f"{where}: file 에 적은 launch/{item.file} 이 없습니다")
+    return problems
 
 
 def select(items: list[TeamLaunch], only: set[str], no_hardware: bool) -> tuple[list[TeamLaunch], list[tuple[TeamLaunch, str]]]:
@@ -89,3 +125,8 @@ def select(items: list[TeamLaunch], only: set[str], no_hardware: bool) -> tuple[
         else:
             run.append(item)
     return run, skipped
+
+
+if __name__ == "__main__":
+    for problem in check(Path(sys.argv[1])):
+        print(f"⚠️  {problem}", file=sys.stderr)
