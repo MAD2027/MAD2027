@@ -93,3 +93,10 @@ def test_folder_that_moves_the_car_defaults_to_hardware(root, capsys):
     assert new_package.main(["brake", "brake_tool"], root) == 0
     assert 'hardware="true"/>' in (root / "src/brake/brake_tool/package.xml").read_text(encoding="utf-8")
     assert "표시했습니다 (hardware" in capsys.readouterr().out
+
+
+def test_shared_folder_gets_a_warning(root, capsys):
+    assert new_package.main(["bringup", "my_feature"], root) == 0
+    assert "모두가 함께 쓰는 폴더" in capsys.readouterr().out
+    assert new_package.main(["planning", "path_planner"], root) == 0
+    assert "모두가 함께 쓰는 폴더" not in capsys.readouterr().out

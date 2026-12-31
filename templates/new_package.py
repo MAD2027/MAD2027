@@ -109,6 +109,9 @@ def topic_users(root: Path, topic: str) -> list[str]:
     return sorted({f.parent.parent.name for f in files if f'output_topic: "{topic}"' in f.read_text(encoding="utf-8")})
 
 
+SHARED = ("bringup", "interfaces", "sim", "tools")  # 기능 폴더가 아니라 모두가 함께 쓰는 폴더
+
+
 def moves_the_car(root: Path, area: str) -> bool:
     """이 폴더에 차를 움직이는 패키지가 이미 있는지."""
     return any(re.search(r'<mad_launch [^>]*hardware="true"', p.read_text(encoding="utf-8")) for p in root.glob(f"src/{area}/*/package.xml"))
@@ -168,6 +171,8 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     print(f"✅ {rel} 를 만들었습니다 (틀: {preset}). 컨테이너 터미널(/ws)에서 그대로 실행해 볼 수 있습니다.\n")
     if area not in known:
         print(f"📁 새 폴더 src/{area} 도 만들었습니다. 따로 등록할 곳은 없습니다.\n")
+    if area in SHARED:
+        print(f"⚠️  src/{area} 는 모두가 함께 쓰는 폴더입니다. 팀 기능이라면 다른 폴더 이름으로 만드세요 (이 패키지를 지우려면: rm -r {rel}).\n")
     if users:
         print(f"⚠️  {topic} 은 {', '.join(users)} 가 이미 발행합니다. 그대로 실행하면 두 노드가 같은 토픽을 발행합니다.")
         print(f"   {rel}/config/{area}.yaml 의 output_topic 과 노드의 메시지 타입을 이 패키지에 맞게 바꾸세요 (docs/INTERFACES.md).\n")
