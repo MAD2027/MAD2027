@@ -198,7 +198,7 @@ git push -u origin HEAD
 
 두 터미널은 같은 폴더를 보므로, PC 편집기에서 저장한 내용이 컨테이너에 바로 보입니다.
 
-**차를 움직이는 런치는 `Ctrl+C` 로 끝낸 뒤 창을 닫습니다.** 창을 닫아서 끝내면 정지 명령(중립)을 보내지 못해 보드 워치독에만 의존하기 때문입니다.
+**차를 움직이는 런치는 `Ctrl+C` 로 끝낸 뒤 창을 닫습니다.** 제어 노드는 창 닫힘(SIGHUP)을 받으면 정지 명령(중립)을 보내고 끝나지만, 창을 연 방식에 따라서는 닫힘이 노드까지 가지 않거나 컨테이너가 먼저 사라져 보드 워치독에만 의존할 수 있기 때문입니다.
 
 - `./mad dev` 로 연 **둘째 창부터**: 창을 닫으면 그 창에서 실행하던 것이 함께 끝납니다. `nohup`·`setsid` 로 띄운 것은 남습니다.
 - 컨테이너를 띄운 **첫 창**: 닫으면 컨테이너가 사라져, `nohup` 으로 띄운 것과 다른 창에서 실행하던 것까지 모두 끝납니다. 녹화를 걸어 둔 동안에는 첫 창을 닫지 않습니다.
@@ -265,6 +265,8 @@ ros2 launch camera_lane camera.launch.py fake:=true    # 센서 없이 가짜 �
 ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터미널에서 확인
 ```
 
+`./mad new` 를 쳤을 때 `❌ 이미 있는 패키지입니다` 가 나오면 팀에 그 패키지가 벌써 있는 것입니다. 그때는 `./mad new` 줄만 건너뛰고 다음 줄부터 이어서 합니다. 다른 패키지를 새로 만들려면 다른 이름(예: `camera_stopline`)을 씁니다.
+
 만들어진 파일 중 고칠 곳은 아래와 같습니다 (`src/camera/camera_lane/` 기준).
 
 | 파일 | 하는 일 |
@@ -273,10 +275,13 @@ ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터
 | `camera_lane/camera_lane_node.py` | 노드. `process()` 의 TODO 에서 결과 메시지를 채우고, 완성하면 `PROCESS_DONE` 을 `True` 로 바꾼다 (그 전에는 상태가 WARN) |
 | `config/camera.yaml` | 토픽 이름, 좌표계 등 파라미터. 실수는 `30` 이 아니라 `30.0` 으로 쓴다 |
 | `launch/camera.launch.py` | 런치. 센서 드라이버는 여기에 추가한다 |
-| `test/` | 테스트. `test_node.py` 는 메시지 필드 오타처럼 실행해야 드러나는 실수를 잡는다. `if` 로 갈라지는 곳은 경우마다 테스트를 추가한다 |
+| `test/` | 테스트. `test_node.py` 는 메시지 필드 오타처럼 실행해야 드러나는 실수를 잡는다. `if` 로 갈라지는 곳은 경우마다 테스트를 추가한다. `docs/INTERFACES.md` 표의 토픽에 다른 타입을 발행하면 실패한다. `test_bad_input.py` 는 빈 입력·NaN·깨진 입력을 버리는지 본다. 버릴 조건이 늘면 `BAD_INPUTS` 에 한 줄 추가한다 |
 | `setup.py`, `package.xml` | 설치할 파일과 노드 이름, 의존성 |
 
+- **control 패키지**: 설정값을 바꿔 커밋할 때마다 `config/control.yaml` 의 `param_version` 을 올립니다 (`v1` → `v2`, [docs/DATA_RULES.md](docs/DATA_RULES.md)).
+- **새 패키지와 노드 추가 중 고르기**: 패키지 이름이 `팀_기능` 이므로, 내보내는 결과가 다른 기능(예: 차선과 신호등)은 새 패키지로 만듭니다. 같은 기능을 여러 노드로 나누는 경우(계산 코드·설정을 함께 씀)는 있던 패키지에 노드를 추가합니다.
 - **노드를 하나 더 만들 때**: `camera_lane/새노드.py` 를 만들고 `setup.py` 의 `entry_points` 에 `"새노드 = camera_lane.새노드:main",` 을 추가한 뒤 `./mad build camera_lane`. 빠뜨리면 `ros2 run` 이 `No executable found` 라고 합니다.
+  - `entry_points` 말고도 함께 고칩니다: `launch/camera.launch.py` 에 `Node(...)` 한 줄(빠뜨리면 런치를 띄워도 새 노드만 안 뜸), `config/camera.yaml` 에 노드 이름(`super().__init__("...")` 에 쓴 이름)으로 된 최상위 항목(다른 노드 항목의 값은 적용되지 않음), 새로 `import` 하는 패키지가 있으면 `package.xml`.
 - **메시지 필드 보기**: `ros2 interface show mad_interfaces/msg/LaneInfo`. 배열 안의 메시지는 직접 봅니다 (`.../Obstacle`).
 - **C++ 패키지**: `cd /ws/src/lidar && ros2 pkg create lidar_filter --build-type ament_cmake --license Apache-2.0 --dependencies rclcpp mad_interfaces`. `src/filter_node.cpp` 를 만들고 `CMakeLists.txt` 의 `ament_package()` 위에 추가합니다.
   ```cmake
@@ -346,6 +351,8 @@ PR 을 만든 뒤:
 - PR 아래쪽 **빌드·테스트** 검사가 초록색 ✅ 이 될 때까지 기다립니다 (수 분).
 - 빨간색 ❌ 이면 **Details** 를 눌러 어느 단계(의존성 설치 / ROS 빌드 / ROS 테스트 / 아두이노 컴파일)에서 실패했는지 봅니다. 내 PC 에서 고쳐 커밋·push 하면 같은 PR 에 자동으로 추가되고 검사가 다시 돌아갑니다. 새 PR 을 만들 필요는 없습니다.
 - 내 PC 에서는 통과하는데 CI 만 실패하면, 대개 `package.xml` 이나 `requirements.txt` 에 의존성을 안 적은 경우입니다 (4장 참고).
+- **`This branch is out-of-date with the base branch`** 가 나오면 내 PR 을 만든 뒤 다른 PR 이 먼저 병합된 것입니다. **Update branch** 를 누르면 main 의 새 내용이 내 브랜치에 들어오고 검사가 다시 돕니다 (약 5분). 최신 main 으로 검사를 통과해야 병합할 수 있습니다. 누른 뒤에 더 고칠 것이 있으면 내 PC 터미널에서 `git pull` 부터 합니다.
+- 리뷰 대화가 남아 있으면 병합 버튼이 막힙니다. 답하거나 고친 뒤 **Resolve conversation** 을 누릅니다.
 - ✅ 이 되면 **Squash and merge** 로 병합합니다. 이 저장소는 이 방식만 쓰며, 브랜치의 커밋들이 main 에 커밋 하나로 들어갑니다. GitHub 의 브랜치는 병합하면 자동으로 지워집니다.
 
 병합한 뒤 내 PC 터미널에서 정리합니다.
@@ -470,7 +477,8 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200                   # 시�
 | `ros2 run` 이 `No executable found` | `setup.py` 의 `entry_points`(C++ 은 `CMakeLists.txt` 의 `install(TARGETS ...)`)에 노드를 추가하고 `./mad build <패키지>` (3장 "새 패키지 만들기") |
 | `ros2 launch` 가 `file '...launch.py' was not found in the share directory` | `setup.py` 의 `data_files` 에 `launch/*.launch.py` 가 있는지 확인하고 `./mad build <패키지>` |
 | 노드가 `InvalidParameterTypeException ... expecting type 'DOUBLE'` 로 종료 | 실수 파라미터에 정수를 준 것. `30` → `30.0` |
-| `ros2 topic echo` 는 되는데 융합이 입력을 못 받음 | QoS 가 다른 것. 팀 결과는 `create_publisher(타입, 토픽, 10)` 으로 발행한다 ([INTERFACES](docs/INTERFACES.md) 공통 규칙) |
+| `ros2 topic echo` 는 되는데 융합이 입력을 못 받음 | QoS 가 다른 것 (`ros2 topic hz` 는 항상 `sensor_data`(BEST_EFFORT)로 받으므로 정상으로 보인다. `/system/status` 에 `QoS 불일치` 로 표시된다). 팀 결과는 `create_publisher(타입, 토픽, 10)` 으로 발행한다. 단 한 번 발행하고 남겨 두는 토픽(`/gps/route`)은 발행도 `TRANSIENT_LOCAL` 로 하고, 센서 드라이버를 직접 받는 입력은 `fusion_inputs.yaml` 에 `qos: sensor_data` 로 적는다 ([INTERFACES](docs/INTERFACES.md) 공통 규칙) |
 | `./mad dev` 가 "다른 폴더의 개발 컨테이너가 떠 있습니다" | 그 컨테이너의 터미널에서 모두 `exit` 한 뒤 다시 실행 |
 | 아두이노 업로드가 `Permission denied: /dev/ttyACM0` / 포트가 안 보임 | 보드를 다시 꽂고 `arduino-cli board list`. 그래도 없으면 컨테이너를 나갔다가 `./mad dev` 로 다시 들어간다 |
+| PR 검사는 ✅ 인데 병합 버튼이 막힘 | `out-of-date` 문구가 있으면 **Update branch** 를 누르고 검사를 다시 기다린다. 열린 리뷰 대화가 있으면 **Resolve conversation** (3장 5단계) |
 | PR 의 **빌드·테스트** 가 ❌ | **Details** 에서 실패한 단계를 확인하고 고쳐서 같은 브랜치에 push (3장 5단계) |

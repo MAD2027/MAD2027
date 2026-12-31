@@ -2,10 +2,13 @@
 
 import importlib
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import rclpy
+from rclpy.node import Node
 from rclpy.parameter import Parameter
 
 from @PACKAGE@.@PACKAGE@_node import @CLASS@
@@ -30,16 +33,152 @@ def test_process_keeps_stamp_and_frame(node):
     assert out.header.frame_id == "@FRAME@"
 
 
+def interface_types():
+    """docs/INTERFACES.md 표 → {토픽: {(메시지 패키지, 타입 또는 "" = 그 패키지의 아무 타입)}}. 칸 맞춤 공백은 상관없다."""
+    table = {}
+    for line in (PKG.parents[2] / "docs" / "INTERFACES.md").read_text(encoding="utf-8").splitlines():
+        cells = line.split("|")
+        if not line.startswith("|") or len(cells) < 4:
+            continue
+        for topic in re.findall(r"(?<![\w/])/[a-z][\w/]*", cells[1]):
+            types = set(re.findall(r"\b([a-z]\w*)/(?:msg/)?([A-Z]\w*)", cells[2]))
+            table[topic] = types | {(package, "") for package in re.findall(r"\b\w+_(?:msgs|interfaces)\b(?!/)", cells[2])}
+    assert "/system/status" in table, "docs/INTERFACES.md 의 토픽 표를 읽지 못했습니다"
+    return table
+
+
+def other_nodes(main_class):
+    """entry_points 의 파일에 정의된 나머지 노드를 하나씩 만든다."""
+    # 시험에서 만들 수 없는 노드의 클래스 이름. fake 없이 만들므로, 실제 장치를 여는 노드는 꼭 적는다 (차량에서 장치가 열린다)
+    not_checked = set()
+    modules = re.findall(r"=\s*(@PACKAGE@\.[\w.]+):", (PKG / "setup.py").read_text(encoding="utf-8"))
+    for module in dict.fromkeys(modules):
+        for name, value in vars(importlib.import_module(module)).items():
+            if isinstance(value, type) and issubclass(value, Node) and value.__module__ == module:
+                if value is not main_class and name not in not_checked:
+                    try:
+                        other = value()
+                    except Exception as error:
+                        raise AssertionError(
+                            f"{name} 를 시험에서 만들지 못했습니다: {error!r}. "
+                            "장치를 열거나 인자가 필요한 노드면 test_node.py 의 not_checked 에 클래스 이름을 적으세요"
+                        ) from error
+                    yield other
+
+
+def test_publisher_types_match_interfaces(node):
+    """docs/INTERFACES.md 표의 토픽에는 표에 적힌 타입만 발행한다. 표에 없는 팀 내부 토픽은 자유다."""
+    table = interface_types()
+    others = list(other_nodes(type(node)))
+    try:
+        for pub in [pub for one in [node, *others] for pub in one.publishers]:
+            package, name = pub.msg_type.__module__.split(".")[0], pub.msg_type.__name__
+            expected = table.get(pub.topic_name)
+            assert expected != set(), f"docs/INTERFACES.md 표에서 {pub.topic_name} 의 타입을 읽지 못했습니다 (`패키지/타입` 으로 적으세요)"
+            assert expected is None or (package, name) in expected or (package, "") in expected, (
+                f"{pub.topic_name} 에는 {', '.join(sorted('/'.join(t) for t in expected))} 를 발행해야 하는데 "
+                f"{package}/{name} 를 발행합니다 (docs/INTERFACES.md). "
+                "노드의 메시지 타입을 바꾸거나 config 의 output_topic 을 고치세요"
+            )
+    finally:
+        for other in others:
+            other.destroy_node()
+
+
 def test_node_publishes(node):
     node.on_input(node.make_fake_input())
     node.publish_status()
+@PV_TEST@
 
-
-def test_entry_points():
-    """setup.py 에 적은 노드를 불러올 수 있고, *_node.py 가 빠짐없이 적혀 있는지 확인한다."""
+@EXTRA_TEST@def test_entry_points():
+    """setup.py 에 적은 노드를 불러올 수 있고, 노드 파일(*_node.py 이거나 main() 이 있는 파일)이 빠짐없이 적혀 있는지 확인한다."""
     listed = re.findall(r"=\s*(@PACKAGE@\.[\w.]+):(\w+)", (PKG / "setup.py").read_text(encoding="utf-8"))
     for module, function in listed:
         assert callable(getattr(importlib.import_module(module), function))
-    files = {f"@PACKAGE@.{p.stem}" for p in (PKG / "@PACKAGE@").glob("*_node.py")}
+    files = {
+        f"@PACKAGE@.{p.stem}"
+        for p in (PKG / "@PACKAGE@").glob("*.py")
+        if p.stem.endswith("_node") or re.search(r"^def main\(", p.read_text(encoding="utf-8"), re.MULTILINE)
+    }
     missing = files - {module for module, _ in listed}
     assert not missing, f"setup.py 의 entry_points 에 추가하세요: {missing}"
+
+
+def test_every_node_is_in_launch():
+    """entry_points 에 적은 노드가 런치에서 빠지지 않았는지. 빠지면 런치를 띄워도 그 노드만 조용히 없다."""
+    not_launched = set()  # 런치로 띄우지 않고 ros2 run 으로만 쓰는 도구가 있으면 여기에 이름을 적는다
+    names = set(re.findall(r"[\"']([\w-]+)\s*=\s*@PACKAGE@\.", (PKG / "setup.py").read_text(encoding="utf-8")))
+    lines = [line for f in (PKG / "launch").glob("*.launch.py") for line in f.read_text(encoding="utf-8").splitlines()]
+    code = "\n".join(line for line in lines if not line.lstrip().startswith("#"))  # 주석 처리한 Node 는 세지 않는다
+    missing = names - set(re.findall(r"executable\s*=\s*[\"']([\w-]+)[\"']", code)) - not_launched
+    assert names and not missing, f"launch/ 의 런치에 Node(executable=...) 를 추가하세요: {missing}"
+
+
+def test_second_ctrl_c_is_ignored():
+    """ros2 launch 는 Ctrl+C 를 한 번 더 보낼 수 있다. 종료 중에 받아도 오류(exit -2)가 되면 안 된다."""
+    code = (
+        "import os, signal, rclpy, rclpy.node\n"
+        "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
+        "from @PACKAGE@.@PACKAGE@_node import main\n"
+        "def again(*a): os.kill(os.getpid(), signal.SIGINT)\n"
+        "def stop(node): raise KeyboardInterrupt\n"
+        "destroy = rclpy.node.Node.destroy_node\n"
+        "rclpy.spin = stop\n"
+        "rclpy.node.Node.destroy_node = lambda self: (again(), destroy(self))\n"
+        "main()\n"
+        "again()\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("closed_first", [True, False])
+def test_shutdown_race(closed_first):
+    """Ctrl+C 를 받으면 rclpy 도 shutdown 한다. 그쪽이 먼저 닫아서 난 오류만 넘기고, 다른 오류는 그대로 올린다."""
+    # 두 번째 shutdown 은 rclpy 가 실제로 내는 'already called' 오류를 만든다
+    closing = "    context = get_default_context()\n    context.shutdown()\n    context.shutdown()\n"
+    other = "    raise RCLError('other error')\n"
+    code = (
+        "import rclpy\n"
+        "from rclpy._rclpy_pybind11 import RCLError\n"
+        "from rclpy.utilities import get_default_context\n"
+        "from @PACKAGE@.@PACKAGE@_node import main\n"
+        "def stop(node): raise KeyboardInterrupt\n"
+        "def racing():\n"
+        + (closing if closed_first else other) +
+        "rclpy.spin = stop\n"
+        "rclpy.try_shutdown = racing\n"
+        "main()\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    if closed_first:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0 and "other error" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("signalled", [True, False])
+def test_ctrl_c_while_taking_message(signalled):
+    """메시지를 꺼내는 중에 Ctrl+C 를 받으면 RuntimeError 가 올라온다. 신호를 받은 때만 넘기고, 아니면 그대로 올린다."""
+    interrupt = (
+        "    try:\n"
+        "        os.kill(os.getpid(), signal.SIGINT)\n"
+        "        time.sleep(5)\n"
+        "    except KeyboardInterrupt:\n"
+        "        pass\n"
+    )
+    code = (
+        "import os, signal, time, rclpy\n"
+        "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
+        "from @PACKAGE@.@PACKAGE@_node import main\n"
+        "def stop(node):\n"
+        + (interrupt if signalled else "") +
+        "    raise RuntimeError('Unable to convert call argument')\n"
+        "rclpy.spin = stop\n"
+        "main()\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)
+    if signalled:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0 and "Unable to convert call argument" in result.stderr, result.stderr

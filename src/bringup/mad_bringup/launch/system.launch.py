@@ -8,7 +8,7 @@
   ros2 launch mad_bringup system.launch.py vehicle:=xe26       # 금색차 (config/static_tf/xe26.yaml)
   ros2 launch mad_bringup system.launch.py only:=gps           # GPS 팀 런치만 (+ 상태 감시, static TF)
   ros2 launch mad_bringup system.launch.py only:=gps,lidar,fusion
-  ros2 launch mad_bringup system.launch.py use_sim_time:=true  # rosbag 재생 (ros2 bag play ... --clock)
+  ros2 launch mad_bringup system.launch.py use_sim_time:=true  # rosbag 재생 (재생 명령은 docs/INTEGRATION.md 3단계)
   ros2 launch mad_bringup system.launch.py viewer:=true        # + 뷰어 연결(foxglove_bridge, 포트 8765)과 차량 모델
   ros2 launch mad_bringup system.launch.py source:=sim         # 센서·차량 거동 모두 시뮬레이터 (mad_sim)
   ros2 launch mad_bringup system.launch.py source:=hil         # 센서는 시뮬레이터, 액추에이터는 실물 (41번 계획서 7장)
@@ -54,6 +54,9 @@ TEAM_LAUNCHES = [
 # 차를 실제로 움직이는 팀. rosbag 재생·source:=sim·fake:=true 때는 only:= 로 직접 고르지 않으면 띄우지 않는다.
 HARDWARE_TEAMS = {"control"}
 
+# 오류·경고 문구에 넣는 등록 위치
+THIS_FILE = "src/bringup/mad_bringup/launch/system.launch.py"
+
 # 센서 입력 출처: real(실차 센서) / sim(시뮬레이터, 차량 거동도 시뮬레이션) / hil(시뮬레이터 센서 + 실물 액추에이터)
 SOURCES = ("real", "sim", "hil")
 
@@ -67,9 +70,15 @@ def select_launches(only: set[str], sim_time: bool = False) -> list[tuple[str, s
     if not only:
         return [item for item in TEAM_LAUNCHES if not (sim_time and item[0] in HARDWARE_TEAMS)]
     known = {name for team, package, _ in TEAM_LAUNCHES for name in (team, package)}
-    unknown = only - known - {"camera", "gps", "lidar", "control", "fusion"}
+    teams = {"camera", "gps", "lidar", "control", "fusion"} | {team for team, _, _ in TEAM_LAUNCHES}
+    unknown = only - known - teams
     if unknown:
-        raise ValueError(f"only:= 에 모르는 이름: {', '.join(sorted(unknown))} (팀 이름 또는 TEAM_LAUNCHES 의 패키지 이름)")
+        raise ValueError(
+            f"only:= 에 모르는 이름: {', '.join(sorted(unknown))}\n"
+            f"  쓸 수 있는 팀 이름: {', '.join(sorted(teams))}\n"
+            f"  쓸 수 있는 패키지 이름: {', '.join(sorted(package for _, package, _ in TEAM_LAUNCHES))}\n"
+            f"  새 패키지라면 {THIS_FILE} 의 TEAM_LAUNCHES 에 먼저 한 줄 추가합니다."
+        )
     return [item for item in TEAM_LAUNCHES if item[0] in only or item[1] in only]
 
 
@@ -171,7 +180,7 @@ def _launch_setup(context, *args, **kwargs):
     # 고른 팀의 런치가 아직 등록되지 않았으면 알린다 (조용히 빠지면 떠 있는 줄 안다)
     for team in sorted(unregistered(only)):
         actions.append(
-            LogInfo(msg=f"[bringup] ⚠️ {team} 팀 런치가 TEAM_LAUNCHES 에 없어 띄우지 않음. 등록 전에는 ros2 launch <내패키지> {team}.launch.py")
+            LogInfo(msg=f"[bringup] ⚠️ {team} 팀 런치가 TEAM_LAUNCHES 에 없어 띄우지 않음 (등록할 파일: {THIS_FILE}). 등록 전에는 ros2 launch <내패키지> {team}.launch.py")
         )
     for _team, package, launch_file in select_launches(only, no_hardware):
         try:

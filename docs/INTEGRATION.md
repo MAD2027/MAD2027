@@ -66,7 +66,7 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 |---|---|---|
 | 센서 하나만 (개발 중, 내 패키지) | `ros2 launch <내패키지> <내런치>.launch.py` | 내 런치에 있는 노드만 |
 | 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | GPS 팀 런치 + 상태 감시 + 센서 장착 위치 TF |
-| 센서 없이 (가짜 입력) | 위 명령 뒤에 `fake:=true` | 센서 팀 노드가 가짜 입력으로 돈다. 제어는 띄우지 않는다 (`only:=control` 로 직접 고르면 뜬다) |
+| 센서 없이 (가짜 입력) | 위 명령 뒤에 `fake:=true` | 센서 팀 노드가 가짜 입력으로 돈다. 차를 움직이는 `control_driver` 는 띄우지 않는다 (`only:=control` 로 직접 고르면 뜬다). |
 | 센서 몇 개 + 융합 | `./mad run system only:=gps,lidar,fusion` | 고른 팀 런치 + 상태 감시 + TF |
 | 전체 | `./mad run` | `TEAM_LAUNCHES` 전체 |
 | 제어만 (1/5 카) | `./mad run system only:=control` | 제어 노드 + 상태 감시 + TF. 바퀴를 띄우고 시험 (`src/control/README.md`) |
@@ -77,7 +77,7 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 - `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다. 아직 `TEAM_LAUNCHES` 에 등록하지 않은 팀은 띄우지 않고 경고합니다.
 - 팀 런치는 `use_sim_time`, `vehicle`, `source`, `fake` 인자를 받습니다 (`./mad new` 로 만든 런치에 들어 있습니다). 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
 - `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.
-- **rosbag 재생(`use_sim_time:=true`) 때는 제어를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
+- **rosbag 재생(`use_sim_time:=true`) 때는 `control_driver` 를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
 - 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다. 하트비트가 2초(`timeout_sec`) 넘게 끊긴 노드는 `system_monitor` 의 상태가 ERROR 가 되고 문구에 `하트비트 끊김: [팀] 노드이름` 이 실립니다. 그 노드가 돌아오거나 감시 노드를 다시 띄울 때까지 계속 나오며, 일부러 끈 노드도 마찬가지입니다. 상태를 한 번도 내지 않은 노드(뜨다가 죽은 경우 포함)와 `system_monitor` 자신이 죽은 것은 나오지 않습니다.
 - 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: 위 "GPS 드라이버 띄우기"). 그때는 TF·상태 감시가 없습니다.
 
@@ -96,7 +96,12 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 
 ### 융합 시험
 
-`fusion_node` 는 `fusion_inputs.yaml` 의 `required: true` 입력이 모두 `timeout_sec` 안에 들어올 때만 `fuse()` 를 실행합니다. 빠진 입력은 `/system/status` 에 "입력 없음/지연" 으로 보고합니다.
+`fusion_node` 는 `fusion_inputs.yaml` 의 `required: true` 입력이 모두 `timeout_sec` 안에 들어올 때만 `fuse()` 를 실행합니다. 빠진 입력은 `/system/status` 에 WARN 으로 보고하고, 문구로 두 경우를 구분합니다.
+
+| `/system/status` 문구 | 뜻 |
+|---|---|
+| `필수 입력 없음/지연: … → fuse() 멈춤` | `required: true` 입력이 빠져 융합이 돌지 않습니다. 그 입력을 내는 노드를 확인합니다. 뒤에 `\| 선택 입력 없음/지연: …` 이 함께 붙을 수 있습니다. |
+| `선택 입력 없음/지연: … (없어도 fuse() 는 실행)` | `required: false` 입력만 빠졌고 융합은 돕니다. `fake:=true` 에서는 `gps_route`, `stop_line` 을 내는 노드가 없어 이 문구가 정상입니다. 목록에 다른 이름이 있으면 그 노드를 확인합니다. |
 
 - **센서 일부만 있을 때**: 없는 센서의 입력을 `required: false` 로 바꾼 파일을 하나 만들어 그 파일로 띄웁니다. 저장소의 `fusion_inputs.yaml` 은 바꾸지 않습니다.
   ```bash
@@ -131,8 +136,10 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 ros2 bag play bags/<날짜_시각>_school_loop_20kmh_v3 --clock --loop \
   --remap /control/cmd:=/replay/control/cmd /system/status:=/replay/system/status
 # 컨테이너 터미널 2: bag 시각으로 실행
-./mad run system use_sim_time:=true
+./mad run system only:=fusion use_sim_time:=true
 ```
+
+`only:=fusion` 을 빼면 팀 노드도 떠서 bag 에 든 토픽을 한 번 더 발행합니다. 팀 노드를 같이 시험하는 방법은 위 "융합 시험"을 따릅니다.
 
 > ⚠️ **차량이나 제어 보드가 연결된 상태에서 재생하지 않습니다.** 녹화에는 `/control/cmd` 가 들어 있어, 위의 `--remap` 없이 재생할 때 제어 노드가 떠 있으면(다른 터미널, 같은 ROS_DOMAIN_ID 의 다른 PC 포함) 녹화된 명령으로 **실제 바퀴가 돕니다**. `use_sim_time:=true` 는 그 런치가 제어를 띄우지 않게 할 뿐, 이미 떠 있는 제어 노드는 막지 못합니다.
 

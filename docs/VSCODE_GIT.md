@@ -121,7 +121,8 @@ exit
 ### ⑦ 검사와 병합
 1. PR 의 **빌드·테스트** 가 초록색이 될 때까지 기다립니다.
 2. 빨간색이면 고치고 → 커밋 → **Sync Changes**. 같은 PR 에 반영됩니다.
-3. 초록색이면 **Squash and merge**.
+3. `This branch is out-of-date` 가 나오면 **Update branch** 를 누르고 검사를 다시 기다립니다. 더 고칠 것이 있으면 VS Code 에서 **Pull** 부터 합니다.
+4. 초록색이면 **Squash and merge**.
 
 ### ⑧ 정리
 1. 브랜치 이름 클릭 → `main`
