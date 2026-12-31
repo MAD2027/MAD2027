@@ -33,20 +33,43 @@ def read_messages(bag_path: str, topics: list[str]) -> dict[str, list]:
     )
     types = {t.name: t.type for t in reader.get_all_topics_and_types()}
     wanted = [t for t in topics if t in types]
+    out: dict[str, list] = {t: [] for t in topics}
+    if not wanted:
+        return out  # 빈 목록으로 거르면 모든 토픽이 읽힌다
     reader.set_filter(rosbag2_py.StorageFilter(topics=wanted))
     classes = {t: get_message(types[t]) for t in wanted}
-    out: dict[str, list] = {t: [] for t in topics}
     while reader.has_next():
         topic, data, _ = reader.read_next()
         out[topic].append(deserialize_message(data, classes[topic]))
     return out
 
 
+CLOCK_JUMP_SEC = 1.0  # 이보다 크게 되돌아간 시각은 순서가 살짝 뒤바뀐 것이 아니라 다른 주행이 섞인 것이다
+
+
+def time_problem(*topics) -> str:
+    """녹화된 순서의 stamp 들을 본다. 되돌아가면 "reversed", 0 이 섞여 시각을 알 수 없으면 "zero"."""
+    stamps = [np.array([_stamp(m) for m in msgs]) for msgs in topics if msgs]
+    for t in stamps:
+        real = t[t > 0]
+        if real.size and np.max(np.maximum.accumulate(real) - real) > CLOCK_JUMP_SEC:
+            return "reversed"
+    for t in stamps:
+        # 0 뿐이거나 0 과 동떨어진 시각이 있을 때, 또는 시각이 흐른 뒤에 0 이 다시 나올 때. 0 에서 시작하는 것은 괜찮다
+        zero = t == 0
+        later = np.maximum.accumulate(t) > CLOCK_JUMP_SEC
+        if zero.any() and (np.min(t[~zero], initial=np.inf) > CLOCK_JUMP_SEC or (zero & later).any()):
+            return "zero"
+    return ""
+
+
 def load_run(bag_path: str) -> RunLog:
     msgs = read_messages(bag_path, [CONTROL_TOPIC, EGO_TOPIC])
     ctrl = msgs[CONTROL_TOPIC]
-    if not ctrl:
-        raise ValueError(f"{bag_path} 에 {CONTROL_TOPIC} 가 없습니다. 제어 디버그 토픽을 녹화했는지 확인하세요")
+    missing = [topic for topic in (CONTROL_TOPIC, EGO_TOPIC) if not msgs[topic]]
+    if len(missing) == 2:
+        raise ValueError(f"{bag_path} 에 {CONTROL_TOPIC} 와 {EGO_TOPIC} 가 모두 없습니다. 녹화한 토픽을 확인하세요")
+    problem = time_problem(ctrl, msgs[EGO_TOPIC])  # 정렬하기 전에 본다
     ctrl.sort(key=_stamp)
 
     def col(name: str) -> np.ndarray:
@@ -62,6 +85,8 @@ def load_run(bag_path: str) -> RunLog:
         target_speed=col("target_speed"),
         actual_speed=col("actual_speed"),
         param_version=",".join(sorted(versions)),
+        missing_topics=missing,
+        time_problem=problem,
     )
     ego = sorted(msgs[EGO_TOPIC], key=_stamp)
     if ego:

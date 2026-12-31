@@ -1,9 +1,11 @@
 """합성 녹화 파일(mcap)로 녹화 읽기(bag.py)와 명령(cli.py)을 끝까지 확인한다. ROS 환경(컨테이너·CI)에서만 실행."""
 
 import csv
+import json
 import math
 
 import pytest
+from std_msgs.msg import String
 
 rosbag2_py = pytest.importorskip("rosbag2_py", reason="ROS2 환경(컨테이너/CI)에서만 실행")
 msgs = pytest.importorskip("mad_interfaces.msg", reason="mad_interfaces 빌드 필요")
@@ -22,14 +24,16 @@ def stamp(msg, t):
     msg.header.stamp.nanosec = int(round((t - int(t)) * 1e9))
 
 
-def write_bag(path, with_ego=True):
+def write_bag(path, with_ego=True, with_control=True):
     writer = rosbag2_py.SequentialWriter()
     writer.open(
         rosbag2_py.StorageOptions(uri=str(path), storage_id="mcap"),
         rosbag2_py.ConverterOptions(input_serialization_format="cdr", output_serialization_format="cdr"),
     )
-    writer.create_topic(rosbag2_py.TopicMetadata(name=CONTROL_TOPIC, type="mad_interfaces/msg/ControlDebug", serialization_format="cdr"))
-    writer.create_topic(rosbag2_py.TopicMetadata(name=EGO_TOPIC, type="mad_interfaces/msg/EgoState", serialization_format="cdr"))
+    if with_control:
+        writer.create_topic(rosbag2_py.TopicMetadata(name=CONTROL_TOPIC, type="mad_interfaces/msg/ControlDebug", serialization_format="cdr"))
+    if with_ego:
+        writer.create_topic(rosbag2_py.TopicMetadata(name=EGO_TOPIC, type="mad_interfaces/msg/EgoState", serialization_format="cdr"))
     base = 1000.0
     for i in range(N):
         t = base + i * DT
@@ -41,7 +45,8 @@ def write_bag(path, with_ego=True):
         c.target_speed = SPEED
         c.actual_speed = SPEED
         c.param_version = "v3"
-        writer.write(CONTROL_TOPIC, serialize_message(c), int(t * 1e9))
+        if with_control:
+            writer.write(CONTROL_TOPIC, serialize_message(c), int(t * 1e9))
         if with_ego:
             e = msgs.EgoState()
             stamp(e, t)
@@ -95,3 +100,27 @@ def test_cli_vehicle_steer_limit(tmp_path):
     bag = tmp_path / "run"
     write_bag(bag, with_ego=False)
     assert main([str(bag), "--vehicle", "xe26", "--json"]) == 0
+
+
+@pytest.mark.parametrize("missing", [CONTROL_TOPIC, EGO_TOPIC])
+def test_cli_names_missing_topic_and_keeps_going(tmp_path, capsys, missing):
+    bag = tmp_path / "run"
+    write_bag(bag, with_ego=missing != EGO_TOPIC, with_control=missing != CONTROL_TOPIC)
+    assert main([str(bag), "--steer-limit", "0.4", "--json"]) == 0
+    captured = capsys.readouterr()
+    assert missing in captured.err
+    result = json.loads(captured.out)
+    assert result["missing_topics"] == [missing]
+    kept = "cte_rms" if missing == EGO_TOPIC else "yaw_rate_max"
+    assert math.isfinite(result["total"][kept])
+
+
+def test_bag_with_only_other_topics_explains(tmp_path):
+    bag = tmp_path / "run"
+    writer = rosbag2_py.SequentialWriter()
+    writer.open(rosbag2_py.StorageOptions(uri=str(bag), storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))
+    writer.create_topic(rosbag2_py.TopicMetadata(name="/chatter", type="std_msgs/msg/String", serialization_format="cdr"))
+    writer.write("/chatter", serialize_message(String(data="x")), 1)
+    del writer
+    with pytest.raises(ValueError, match=CONTROL_TOPIC):
+        load_run(str(bag))

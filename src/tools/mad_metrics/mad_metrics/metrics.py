@@ -11,6 +11,11 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 
+# 빠진 값(NaN)을 이웃 값으로 이어도 되는 가장 긴 시간 [s]. 0.5초면 10~20Hz 토픽에서 몇 개가 빠진 정도이고,
+# 20km/h 에서 약 3m 라 구간(수십 m) 경계가 크게 어긋나지 않는다. 더 길면 그 사이에 무슨 일이 있었는지 알 수 없다.
+MAX_GAP_SEC = 0.5
+
+
 @dataclass
 class ErrorStats:
     """오차 크기 통계. 모두 절댓값 기준 (rms 는 부호와 무관)."""
@@ -49,6 +54,8 @@ def error_stats(values) -> ErrorStats:
 def sign_changes(values, deadband: float = 0.0) -> int:
     """부호 반전 횟수 (좌우 흔들림). |값| <= deadband 인 표본은 부호가 없는 것으로 보고 건너뛴다."""
     arr = _array(values)
+    if arr.size == 0:
+        return float("nan")  # 값이 하나도 없는데 0 이면 흔들림이 없는 것처럼 보인다
     signs = np.sign(arr[np.abs(arr) > deadband])
     if signs.size < 2:
         return 0
@@ -99,33 +106,59 @@ def estimate_delay(t, target, actual, max_delay: float = 1.0, dt: float = 0.01) 
 
     actual(t) ≈ target(t - delay) 인 delay 를 0 ~ max_delay 에서 찾는다.
     입력이 거의 변하지 않으면(직선 구간만 있으면) NaN.
+    NaN·inf 가 낀 구간은 상관에서 뺀다. 남은 구간이 전체 시간의 절반보다 짧으면 NaN.
     """
-    _, a = resample(t, target, dt)
-    _, b = resample(t, actual, dt)
-    a = a - a.mean()
-    b = b - b.mean()
-    if np.std(a) < 1e-9 or np.std(b) < 1e-9:
+    t = np.asarray(t, dtype=float)
+    target = np.asarray(target, dtype=float)
+    actual = np.asarray(actual, dtype=float)
+    finite = np.isfinite(target) & np.isfinite(actual)
+    if np.count_nonzero(finite) < 2:
+        return float("nan")
+    grid, a = resample(t[finite], target[finite], dt)
+    _, b = resample(t[finite], actual[finite], dt)
+    ok = np.interp(grid, t, finite.astype(float)) > 1.0 - 1e-9  # 빠진 값을 보간으로 메운 곳은 쓰지 않는다
+    if np.count_nonzero(ok) < 0.5 * (t[-1] - t[0]) / dt:  # 녹화 전체 시간의 절반
+        return float("nan")
+    a = a - a[ok].mean()
+    b = b - b[ok].mean()
+    if np.std(a[ok]) < 1e-9 or np.std(b[ok]) < 1e-9:
         return float("nan")
     max_lag = min(round(max_delay / dt), a.size - 2)
     best_lag, best = 0, -np.inf
     for lag in range(max_lag + 1):
-        x = a[: a.size - lag]
-        y = b[lag:]
+        both = ok[: a.size - lag] & ok[lag:]
+        x = a[: a.size - lag][both]
+        y = b[lag:][both]
         denom = np.sqrt(np.sum(x * x) * np.sum(y * y))
         if denom <= 0:
             continue
         corr = float(np.sum(x * y) / denom)
         if corr > best:
             best, best_lag = corr, lag
-    return best_lag * dt
+    return best_lag * dt if np.isfinite(best) else float("nan")  # 견줄 구간이 없으면 0 이 아니라 NaN
+
+
+def _long_nan_run(t: np.ndarray, known: np.ndarray) -> bool:
+    """NaN 때문에 MAX_GAP_SEC 보다 길게 값이 없는 곳이 있는지 (처음·끝 포함)."""
+    if known.all() or not known.any():
+        return False
+    i = np.flatnonzero(known)
+    if t[i[0]] - t[0] > MAX_GAP_SEC or t[-1] - t[i[-1]] > MAX_GAP_SEC:
+        return True
+    return bool(np.any((np.diff(i) > 1) & (np.diff(t[i]) > MAX_GAP_SEC)))
 
 
 def longitudinal(t, target_speed, actual_speed) -> dict:
     """종방향 지표: 속도 추종 오차 RMS [m/s], 최대 감속도 [m/s², 양수], 저크 RMS [m/s³]."""
     err = np.asarray(actual_speed, dtype=float) - np.asarray(target_speed, dtype=float)
-    mid, accel = derivative(t, actual_speed)
+    t = np.asarray(t, dtype=float)
+    speed = np.asarray(actual_speed, dtype=float)
+    known = np.isfinite(speed)
+    mid, accel = derivative(t[known], speed[known])  # NaN 을 두면 max(0.0, nan) 이 0.0 이 된다
     max_decel = float(max(0.0, -accel.min())) if accel.size else float("nan")
     jerk = derivative(mid, accel)[1] if accel.size >= 2 else np.array([])
+    if _long_nan_run(t, known):
+        max_decel, jerk = float("nan"), np.array([])  # 긴 빈틈 안의 감속·저크는 알 수 없다
     return {
         "speed_error_rms": error_stats(err).rms,
         "max_decel": max_decel,

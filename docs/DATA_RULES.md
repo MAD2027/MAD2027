@@ -27,6 +27,7 @@
 - 제어·판단 노드는 문자열 파라미터 `param_version` 을 선언하고, `ControlDebug.param_version` 처럼 디버그 메시지에 실어 발행한다. 그래야 녹화 파일에 버전이 남는다.
 - 설정 파일(`config/*.yaml`)의 값을 바꿔 커밋할 때마다 그 파일의 `param_version` 을 올린다 (`v1` → `v2`). 커밋 메시지에도 버전을 적는다.
 - 현장에서 `ros2 param set` 으로 바꿀 때는 차가 **멈춘 상태에서만** 바꾸고, `param_version` 도 같이 바꾼다 (예: `v3-field1`). 시험이 끝나면 쓸 값만 설정 파일에 옮겨 새 버전으로 커밋한다.
+- `ros2 param set` 을 거부하는 노드(`./mad new control` 의 틀 등)는 차를 **멈춘 상태에서** 설정 파일의 값과 `param_version` 을 고치고 노드를 다시 띄운다.
 - 녹화 이름의 마지막 칸은 파라미터 버전이다 (아래 3절).
 - 파라미터를 파일 하나로 모을지(계획서의 `params_vX.yaml`), 패키지마다 둘지는 제어 팀이 K3·K4 단계에서 정한다 [미정]. 어느 쪽이든 위 규칙은 같다.
 
@@ -70,7 +71,13 @@ ros2 run mad_metrics mad_metrics <녹화> --vehicle xe26 \
     --csv runs.csv --condition source=real --condition target_kmh=20
 ```
 
-- `/control/debug`(ControlDebug)와 `/ego_state`(EgoState)를 읽는다. 이 두 토픽이 녹화에 있어야 한다.
+- `/control/debug`(ControlDebug)와 `/ego_state`(EgoState)를 읽는다. 둘 중 하나가 없으면 그 토픽으로 계산하는 지표만 비우고(NaN) 결과의 `missing_topics` 에 적는다. 둘 다 없으면 오류다.
+- NaN·inf 는 빼고 계산하고, 그런 값이 든 메시지 수를 `nonfinite_samples` 에 적는다. `max_decel`·`jerk_rms` 는 속도가 0.5초보다 길게 NaN 이면 비운다.
+- 위치(속도 적분이면 속도)를 0.5초보다 길게 모르면(메시지 누락·NaN) 그 표본 수를 `unlocated_samples` 에 적고, 그런 곳을 안에 두거나 바로 앞뒤에 닿은 구간은 `samples` 를 뺀 지표를 모두 비운 뒤 이름을 `incomplete_segments` 에 적는다. `--path` 가 없으면 긴 빈틈 뒤의 누적 거리를 알 수 없어 그 뒤는 모두 모르는 것으로 친다.
+- 위치 기록의 처음보다 앞서거나 끝보다 뒤인 시각은 0.1초까지만 이어 쓰고, 그보다 벗어나면 위치를 모르는 것으로 친다.
+- `header.stamp` 가 1초 넘게 되돌아가면(여러 주행이 섞인 녹화) 모든 지표를, 0 인 stamp 가 섞이면 시각이 필요한 지표와 구간 지표를 비우고 `time_problem` 에 적는다.
+- **알아내지 못하는 것**: 1초 안에서 겹쳐 섞인 녹화(0.4초 어긋난 두 발행자에서 `steer_rate_max` 0.2 → 1.39, 두 제어 노드가 같은 시각으로 내면 `cte_rms` 0.07 → 0.357). 시각 순서대로 이어진 두 주행은 `time` 이 합쳐진다. 주행마다 따로 녹화한다.
+- `--path` 가 없을 때 s 의 0 은 `/ego_state` 가 처음 나온 곳이다 (녹화 시작 지점이나 출발선이 아닐 수 있다).
 - 비교는 시간이 아니라 경로 위치 s(출발선부터의 거리) 기준이다. `--path` 로 기준 경로(x, y 열 CSV)를 주면 차량 위치를 경로에 투영하고, 없으면 달린 누적 거리를 쓴다.
 - 구간 파일은 코스마다 `segments_example.yaml` 을 복사해 만든다.
 - 지표를 고치면 실차·시뮬레이션 결과를 모두 다시 계산한다.

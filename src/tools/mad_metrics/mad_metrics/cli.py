@@ -86,6 +86,26 @@ def main(argv: list[str] | None = None) -> int:
     path_xy = load_path(args.path) if args.path else None
     result = run_metrics(log, limit, segments, path_xy)
 
+    for topic in result["missing_topics"]:
+        print(f"⚠️  녹화에 {topic} 가 없어 그 토픽으로 계산하는 지표는 비어 있습니다", file=sys.stderr)
+    if result["nonfinite"]:
+        detail = ", ".join(f"{name} {count}개" for name, count in result["nonfinite"].items())
+        print(f"⚠️  NaN·inf 가 든 값은 빼고 계산했습니다: {detail}", file=sys.stderr)
+
+    if result["time_problem"] == "reversed":
+        print("⚠️  header.stamp 가 되돌아갑니다. 여러 주행이 섞인 녹화로 보고 모든 지표를 비웁니다. 주행별로 나눠 녹화하세요", file=sys.stderr)
+    elif result["time_problem"] == "zero":
+        print("⚠️  header.stamp 가 0 인 메시지가 있어 시각이 필요한 지표와 구간 지표를 비웁니다", file=sys.stderr)
+
+    if result.get("unlocated_samples"):
+        print(
+            f"⚠️  위치를 알 수 없는 표본 {result['unlocated_samples']}개가 있어 다음 구간의 지표를 비웁니다: "
+            f"{', '.join(result['incomplete_segments']) or '없음'}",
+            file=sys.stderr,
+        )
+        if result["incomplete_segments"] and not args.path:
+            print("    --path 를 주면 빈틈 뒤의 구간은 계산할 수 있습니다", file=sys.stderr)
+
     conditions = {"bag": os.path.basename(os.path.normpath(args.bag)), **parse_conditions(args.condition)}
     if args.json:
         json.dump({"conditions": conditions, **result}, sys.stdout, ensure_ascii=False, indent=2, default=float)
