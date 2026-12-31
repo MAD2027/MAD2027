@@ -400,7 +400,8 @@ git pull origin main
    git commit                  # 메시지는 자동으로 채워진다. 저장하고 닫기
    git push
    ```
-4. 다른 팀 파일과 충돌했으면 그 팀에 물어보고 고칩니다. 되돌리고 싶으면 `git merge --abort` 로 받기 전으로 돌아갑니다.
+4. `docs/INTERFACES.md` 가 충돌했으면 고르지 말고 `./mad topic sync` 를 실행합니다. 목록이 양쪽 토픽을 모두 넣어 다시 만들어집니다.
+5. 다른 팀 파일과 충돌했으면 그 팀에 물어보고 고칩니다. 되돌리고 싶으면 `git merge --abort` 로 받기 전으로 돌아갑니다.
 
 ### 그 밖의 규칙
 

@@ -92,6 +92,9 @@ def _read_area(path: Path, where: str) -> dict:
     if CONFLICT_RE.search(path.read_text(encoding="utf-8")):
         raise ValueError(f"{where}: 병합 충돌 표시가 남아 있습니다. 양쪽 줄을 모두 남기고 <<<<<<<, =======, >>>>>>> 줄만 지운 뒤 ./mad topic sync 를 실행하세요")
     data = _read(path)
+    # YAML 은 같은 항목이 두 번 있으면 말없이 뒤의 것만 쓴다 (두 파일을 이어 붙여 병합한 경우)
+    if len(re.findall(r"^topics:", path.read_text(encoding="utf-8"), re.MULTILINE)) > 1:
+        raise ValueError(f"{where}: topics: 가 두 번 있습니다. 하나로 합치세요")
     if not isinstance(data, dict) or (unknown := set(data) - {"title", "topics"}):
         extra = f" (모르는 항목: {', '.join(sorted(map(str, unknown)))})" if isinstance(data, dict) else ""
         raise ValueError(f"{where}: 맨 바깥에는 title 과 topics 만 적습니다{extra}")
@@ -108,7 +111,7 @@ def load(root: Path = REPO) -> list[Topic]:
         for item in _read_area(path, where).get("topics") or []:
             topic = parse(path.parent.name, item, where)
             if topic.topic in result:
-                raise ValueError(f"{where}: {topic.topic} 은 src/{result[topic.topic].area}/topics.yaml 에 이미 있습니다. 한 곳에만 적습니다")
+                raise ValueError(f"{where}: {topic.topic} 은 src/{result[topic.topic].area}/topics.yaml 에 이미 있습니다. 한 곳에만 적습니다 (병합한 뒤라면 양쪽 줄 중 맞는 것 하나만 남기세요)")
             result[topic.topic] = topic
     return list(result.values())
 
@@ -262,8 +265,8 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
                 item["record"] = "raw" if args.record == "raw" else False
             path = add(root, args.area, item)
             print(f"✅ {args.topic} 을 {path.relative_to(root)} 에 추가하고 {DOC} 를 고쳤습니다.")
-            if configs := unmatched_configs(root, args.area, args.topic):
-                print(f"⚠️  {args.topic} 으로 발행하는 설정이 아직 없습니다. 노드가 이 이름으로 내게 output_topic 을 맞추세요: {', '.join(configs)}")
+            if not args.pub and (configs := unmatched_configs(root, args.area, args.topic)):
+                print(f"⚠️  {args.topic} 으로 발행하는 설정이 아직 없습니다. 아래 노드가 낼 토픽이면 output_topic 을 맞추세요 (다른 노드가 내면 그대로 둡니다): {', '.join(configs)}")
             if not ros_prefixes() and not args.type.startswith("mad_interfaces/"):
                 print(f"ℹ️  여기에는 ROS 가 없어 {full_type(args.type)} 이 있는지 확인하지 못했습니다. 컨테이너의 ./mad test 가 확인합니다.")
             print(f"   융합이 받아야 하면 {FUSION_INPUTS} 에도 추가하세요 (필수 여부·끊김 시간은 받는 쪽이 정한다).")

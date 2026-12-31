@@ -160,6 +160,7 @@ def test_missing_message_type_is_caught(tmp_path, monkeypatch):
         ("topics:\n  - {topic: /x, type: a/B\n", "YAML 문법 오류"),
         ("topics:\n<<<<<<< HEAD\n  - {topic: /x, type: a/B}\n=======\n  - {topic: /y, type: a/B}\n>>>>>>> main\n", "양쪽 줄을 모두"),
         ("topics: {topic: /x, type: a/B}\n", "목록"),
+        ("topics:\n  - {topic: /x, type: a/B}\ntopics:\n  - {topic: /y, type: a/B}\n", "두 번"),
     ],
 )
 def test_broken_topics_file_stops_sync_and_names_the_file(repo, capsys, text, message):
@@ -184,6 +185,7 @@ def test_add_warns_when_no_node_config_uses_the_name(repo, capsys):
     config.write_text("/**:\n  ros__parameters:\n    output_topic: /path_planner/output\n", encoding="utf-8")
     assert main(["add", "planning", "/planning/goal", "std_msgs/String"], repo) == 0
     assert "config/planning.yaml (지금 /path_planner/output)" in capsys.readouterr().out
+    assert main(["add", "planning", "/planning/raw", "std_msgs/String", "--pub", "some_driver"], repo) == 0
     assert main(["add", "planning", "/path_planner/output", "std_msgs/String"], repo) == 0
     assert "output_topic" not in capsys.readouterr().out
 
