@@ -201,8 +201,16 @@ build_packages() {
   [ $# -gt 0 ] && check_packages "$@"
   local sel=()
   [ $# -gt 0 ] && sel=(--packages-up-to "$@")
+  # 터미널 두 개가 build/ install/ 에 함께 쓰면 CMake 오류로 실패한다. 빌드는 한 번에 하나씩
+  exec 9<.
+  if ! flock -n 9; then
+    echo "⏳ 다른 터미널에서 빌드하는 중입니다. 끝나면 이어서 시작합니다 (그만두려면 Ctrl+C)."
+    flock 9
+  fi
   # C++ 패키지(라이다 드라이버 등)는 Release 로 빌드한다 (MAD_BUILD_TYPE=Debug 로 바꿀 수 있음)
-  colcon build --symlink-install "${sel[@]}" --cmake-args "-DCMAKE_BUILD_TYPE=${MAD_BUILD_TYPE:-Release}"
+  # 9<&- : 빌드가 남기는 프로세스가 잠금을 계속 쥐지 않게
+  colcon build --symlink-install "${sel[@]}" --cmake-args "-DCMAKE_BUILD_TYPE=${MAD_BUILD_TYPE:-Release}" 9<&-
+  exec 9<&-
 }
 
 cmd_build() {
@@ -219,7 +227,18 @@ cmd_test() {
     ok=false
     echo
     echo "── 테스트를 시작하지 못한 원인 ──"
-    grep -HE '^(E  |ERROR )' log/latest_test/*/stdout.log || echo "log/latest_test/<패키지>/stdout_stderr.log 를 확인하세요."
+    # log/latest_test 는 다른 터미널의 실행을 가리킬 수 있어, 패키지마다 따로인 결과 파일에서 찾는다
+    local xml=(build/*/pytest.xml)
+    [ $# -gt 0 ] && xml=("${@/#/build/}") && xml=("${xml[@]/%//pytest.xml}")
+    local cause
+    # C++ 패키지처럼 결과 파일이 없으면 grep 이 실패로 끝나므로, 찾은 것이 있는지로 가린다
+    cause=$(grep -sHE '^E  ' "${xml[@]}" | sed -E 's@</(error|failure)>.*@@; s/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g') || true
+    [ -z "$cause" ] || echo "$cause"
+    # conftest.py 의 import 실패나 os.abort() 면 결과 파일에 원인이 없고 로그에만 남는다
+    if [ -z "$cause" ] || grep -qs 'without generating a result file' "${xml[@]}"; then
+      echo "결과 파일에 원인이 없으면 위의 '--- stderr:' 출력과 log/latest_test/<패키지>/stdout_stderr.log 를 확인하세요."
+      echo "그사이 다른 터미널에서 ./mad test 를 돌렸다면 latest_test 는 그쪽 기록일 수 있습니다. log/test_<날짜_시각> 에서 내 것을 찾으세요."
+    fi
   fi
   echo
   echo "── 테스트 결과 ──"
