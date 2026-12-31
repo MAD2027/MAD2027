@@ -252,3 +252,24 @@ def test_fake_input_skips_hardware(monkeypatch, tmp_path):
     included = included_packages(expand(module, fake="true")[1])
     assert included["mad_fusion"]["fake"] == "true"
     assert "control_driver" not in included  # 가짜 입력으로 바퀴가 돌지 않게
+
+
+def test_unknown_only_name_says_what_to_do(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {}))
+    with pytest.raises(ValueError) as error:
+        module.select_launches({"gsp"})
+    text = str(error.value)
+    assert "gsp" in text
+    for team, package, _ in module.TEAM_LAUNCHES:  # 쓸 수 있는 이름
+        assert team in text and package in text
+    assert "src/bringup/mad_bringup/launch/system.launch.py" in text  # 새 패키지를 등록할 파일
+
+
+def test_unregistered_team_warning_names_the_file(monkeypatch, tmp_path):
+    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
+    monkeypatch.setattr(module, "TEAM_LAUNCHES", [t for t in module.TEAM_LAUNCHES if t[0] != "lidar"])
+    from launch.actions import LogInfo
+
+    _, actions = expand(module, only="lidar")
+    logs = ["".join(s.text for s in a.msg) for a in actions if isinstance(a, LogInfo)]
+    assert any("src/bringup/mad_bringup/launch/system.launch.py" in text for text in logs)
