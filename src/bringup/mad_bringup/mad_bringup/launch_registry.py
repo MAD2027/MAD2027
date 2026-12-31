@@ -84,7 +84,7 @@ def discover(shares: list[str]) -> tuple[list[TeamLaunch], dict[str, str]]:
 
 def check(src: Path) -> list[str]:
     """src/ 안 package.xml 의 실수. 빌드는 통과하지만 ./mad run 에서 빠지는 것들."""
-    problems = []
+    problems, items = [], []
     for path in sorted(src.glob("**/package.xml")):
         where, area = f"src/{path.relative_to(src)}", path.relative_to(src).parts[0]
         try:
@@ -97,10 +97,17 @@ def check(src: Path) -> list[str]:
         except ValueError as error:
             problems.append(str(error).replace("폴더", area) if EXAMPLE in str(error) else str(error))
             continue
+        if item:
+            items.append((item, path.parent, where))
         if item and item.area != area:
             problems.append(f'{where}: area="{item.area}" 는 src/ 아래 폴더 이름과 같게 적습니다: area="{area}"')
         if item and not (path.parent / "launch" / item.file).is_file():
             problems.append(f"{where}: file 에 적은 launch/{item.file} 이 없습니다")
+    # 런치를 거쳐 띄우면 재생·sim·fake 때 차를 움직이는 노드를 막는 장치가 듣지 않는다
+    movers = [item.package for item, _, _ in items if item.hardware]
+    for item, folder, where in items:
+        text = "".join(p.read_text(encoding="utf-8") for p in folder.glob("launch/*.py")) if not item.hardware else ""
+        problems += [f'{where}: 런치에서 차를 움직이는 {name} 을 띄우므로 hardware="true" 로 적습니다' for name in movers if f'"{name}"' in text or f"'{name}'" in text]
     return problems
 
 
@@ -114,13 +121,14 @@ def select(items: list[TeamLaunch], only: set[str], no_hardware: bool) -> tuple[
             f"  새 패키지라면 ./mad build 를 했는지, package.xml 의 <export> 안에 이 줄이 있는지 확인하세요: {EXAMPLE}"
         )
     run, skipped = [], []
+    areas = {item.area for item in items}
     for item in items:
         named = item.package in only
         if only and not named and item.area not in only:
             continue
         if not item.auto and not named:
             skipped.append((item, f"auto=false (띄우려면 only:={item.package}, 늘 띄우려면 package.xml 의 auto 를 true 로)"))
-        elif item.hardware and no_hardware and not named:  # 폴더 이름만으로는 그 안에 차를 움직이는 것이 있는지 모를 수 있다
+        elif item.hardware and no_hardware and not (named and item.package not in areas):  # 폴더 이름(패키지와 같은 이름 포함)만으로는 띄우지 않는다
             skipped.append((item, f"차를 움직이는 패키지 (필요하면 only:={item.package})"))
         else:
             run.append(item)

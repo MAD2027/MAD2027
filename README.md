@@ -289,7 +289,7 @@ ros2 topic echo /camera/lane_info                      # 다른 컨테이너 터
 
 - **control 패키지**: 설정값을 바꿔 커밋할 때마다 `config/control.yaml` 의 `param_version` 을 올립니다 (`v1` → `v2`, [docs/DATA_RULES.md](docs/DATA_RULES.md)).
 - **새 패키지와 노드 추가 중 고르기**: 내보내는 결과가 다른 기능(예: 차선과 신호등)은 새 패키지로 만듭니다. 같은 기능을 여러 노드로 나누는 경우(계산 코드·설정을 함께 씀)는 있던 패키지에 노드를 추가합니다.
-- **노드를 하나 더 만들 때**: `camera_lane/새노드.py` 를 만들고 `setup.py` 의 `entry_points` 에 `"새노드 = camera_lane.새노드:main",` 을 추가한 뒤 `./mad build camera_lane`. 빠뜨리면 `ros2 run` 이 `No executable found` 라고 합니다.
+- **노드를 하나 더 만들 때**: `camera_lane/새노드.py` 를 만들고 `setup.py` 의 `entry_points` 에 `"새노드 = camera_lane.새노드:main",` 을 추가한 뒤 `./mad build camera_lane`. 새로 쓰지 말고 `camera_lane_node.py` 를 복사해 고치면 Ctrl+C 종료 처리(`main`)와 상태 보고까지 갖춰집니다. 빠뜨리면 `ros2 run` 이 `No executable found` 라고 합니다.
   - `entry_points` 말고도 함께 고칩니다: `launch/camera.launch.py` 에 `Node(...)` 한 줄(빠뜨리면 런치를 띄워도 새 노드만 안 뜸), `config/camera.yaml` 에 노드 이름(`super().__init__("...")` 에 쓴 이름)으로 된 최상위 항목(다른 노드 항목의 값은 적용되지 않음), 새로 `import` 하는 패키지가 있으면 `package.xml`.
 - **메시지 필드 보기**: `ros2 interface show mad_interfaces/msg/LaneInfo`. 배열 안의 메시지는 직접 봅니다 (`.../Obstacle`).
 - **C++ 패키지**: `cd /ws/src/lidar && ros2 pkg create lidar_filter --build-type ament_cmake --license Apache-2.0 --dependencies rclcpp mad_interfaces`. `src/filter_node.cpp` 를 만들고 `CMakeLists.txt` 의 `ament_package()` 위에 추가합니다.

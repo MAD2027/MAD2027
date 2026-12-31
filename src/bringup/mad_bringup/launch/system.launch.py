@@ -64,7 +64,7 @@ ARGUMENTS = [
         "source", default_value="real", description="센서 입력: real(실차) / sim(시뮬레이터) / hil(시뮬레이터 센서 + 실물 액추에이터)"
     ),
     DeclareLaunchArgument(
-        "fake", default_value="false", description="true 면 센서 팀 노드가 가짜 입력으로 돈다 (센서 없는 노트북용)"
+        "fake", default_value="false", description="true 면 노드가 가짜 입력으로 돈다 (센서 없는 노트북용). 폴더·패키지 이름을 적으면 그것만 (예: fake:=parking)"
     ),
     DeclareLaunchArgument(
         "viewer", default_value="false", description="true 면 뷰어 연결(foxglove_bridge)과 차량 모델을 띄운다"
@@ -78,12 +78,15 @@ def installed_launches() -> tuple[list[TeamLaunch], dict[str, str]]:
     return discover([os.path.join(prefix, "share", name) for name, prefix in get_packages_with_prefixes().items()])
 
 
+FLAGS = {"true": True, "1": True, "yes": True, "false": False, "0": False, "no": False}
+
+
 def _flag(context, name: str) -> bool:
     """true/false 인자. 오타(fake:=ture)를 false 로 보면 실제 모드로 떠서 차를 움직이는 노드까지 켜지므로 멈춘다."""
     text = LaunchConfiguration(name).perform(context).strip().lower()
-    if text not in ("true", "1", "yes", "false", "0", "no"):
+    if text not in FLAGS:
         raise ValueError(f"{name}:={text} 는 쓸 수 없습니다. 쓸 수 있는 값: true, false")
-    value = text in ("true", "1", "yes")
+    value = FLAGS[text]
     context.launch_configurations[name] = str(value).lower()  # 노드 파라미터에도 같은 값이 가게
     return value
 
@@ -106,7 +109,12 @@ def _launch_setup(context, *args, **kwargs):
     source = LaunchConfiguration("source").perform(context).strip()
     if source not in SOURCES:
         raise ValueError(f"source:={source} 는 쓸 수 없습니다. 쓸 수 있는 값: {', '.join(SOURCES)}")
-    fake = _flag(context, "fake")
+    # fake 는 true/false 말고 가짜 입력을 쓸 폴더·패키지 이름도 받는다 (앞 단계만 가짜로 돌려 폴더 사이의 연결을 볼 때)
+    fake_names = parse_only(LaunchConfiguration("fake").perform(context))
+    if not fake_names or len(fake_names) == 1 and next(iter(fake_names)).lower() in FLAGS:
+        fake, fake_names = _flag(context, "fake"), set()
+    else:
+        fake = True
     no_hardware = sim or source == "sim" or fake
     installed, broken = installed_launches()
     if named := only & set(broken):
@@ -115,6 +123,9 @@ def _launch_setup(context, *args, **kwargs):
         launches, skipped = select(installed, only, no_hardware)
     except ValueError as error:
         raise ValueError("\n  ".join([str(error), *broken.values()])) from None
+
+    if unknown := fake_names - {name for item in launches for name in (item.area, item.package)}:
+        raise ValueError(f"fake:={','.join(sorted(unknown))} 는 쓸 수 없습니다. 쓸 수 있는 값: true, false, 또는 이번에 띄우는 폴더·패키지 이름")
 
     actions = [Node(package="mad_bringup", executable="system_monitor", parameters=[config, sim_time], output="screen")]
 
@@ -135,8 +146,9 @@ def _launch_setup(context, *args, **kwargs):
     if not os.path.isfile(tf_file):
         choices = sorted(f[: -len(".yaml")] for f in os.listdir(os.path.dirname(tf_file)) if f.endswith(".yaml"))
         raise ValueError(f"vehicle:={vehicle} 의 장착 위치 파일이 없습니다. 쓸 수 있는 값: {', '.join(choices)}")
+    shown = f"{source} ({', '.join(sorted(fake_names))} 만 가짜)" if fake_names else "가짜(fake)" if fake else source
     actions.append(
-        LogInfo(msg=f"[bringup] 차량 {vehicle}, 입력 {'가짜(fake)' if fake else source}, 실행할 패키지: {', '.join(item.package for item in launches) or '없음'}")
+        LogInfo(msg=f"[bringup] 차량 {vehicle}, 입력 {shown}, 실행할 패키지: {', '.join(item.package for item in launches) or '없음'}")
     )
     for tf in load_static_transforms(tf_file):
         actions.append(
@@ -193,7 +205,7 @@ def _launch_setup(context, *args, **kwargs):
         actions.append(
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(path),
-                launch_arguments={"use_sim_time": use_sim_time, "vehicle": vehicle, "source": source, "fake": str(fake).lower()}.items(),
+                launch_arguments={"use_sim_time": use_sim_time, "vehicle": vehicle, "source": source, "fake": str(fake and (not fake_names or bool(fake_names & {item.area, item.package}))).lower()}.items(),
             )
         )
     return actions

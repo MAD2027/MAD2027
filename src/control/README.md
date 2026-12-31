@@ -77,5 +77,5 @@ rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 
 ### 보정 순서
 
 `config/scale5.yaml` 의 주석 순서대로 조향 중심 → 조향 범위·최대각 → ESC 불감대 → 속도 기울기를 실측한다.
-값을 바꾼 뒤 `./mad build control_driver` 로 다시 설치한다 (설정 파일은 install 폴더로 복사된다).
+값을 바꾼 뒤 `./mad build control_driver` 로 다시 설치한다 (값만 바꿨으면 바로 반영되고, 설정 파일을 추가·삭제했으면 다시 빌드한다).
 스케치를 바꾸면 `protocol.py` 와 `PROTOCOL_VERSION` 을 같이 올린다 (`test/test_protocol.py` 가 맞는지 본다).

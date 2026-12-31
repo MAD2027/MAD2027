@@ -71,6 +71,22 @@ def test_select(only, no_hardware, expected):
     assert all(item not in run and why for item, why in skipped)
 
 
+def test_folder_with_the_same_name_as_the_package_keeps_the_guard():
+    brake = TeamLaunch("brake", "brake", "b.launch.py", True, True)
+    assert select([brake], {"brake"}, True)[0] == []
+    assert select([brake], {"brake"}, False)[0] == [brake]
+
+
+def test_check_finds_hardware_started_through_another_launch(tmp_path):
+    for name, hardware, body in (("motor", "true", ""), ("tool", "false", 'get_package_share_directory("motor")')):
+        folder = tmp_path / "planning" / name
+        (folder / "launch").mkdir(parents=True)
+        (folder / "launch/planning.launch.py").write_text(body, encoding="utf-8")
+        (folder / "package.xml").write_text(manifest(GOOD.replace('hardware="false"', f'hardware="{hardware}"'), name), encoding="utf-8")
+    problems = check(tmp_path)
+    assert len(problems) == 1 and "planning/tool/package.xml" in problems[0] and "motor" in problems[0]
+
+
 def test_skipped_says_how_to_run():
     reasons = {item.package: why for item, why in select(ALL, set(), True)[1]}
     assert set(reasons) == {"motor", "path_test", "steer_test"}

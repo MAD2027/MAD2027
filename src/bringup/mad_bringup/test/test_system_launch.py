@@ -310,6 +310,19 @@ def test_mistyped_argument_never_starts_the_real_car(monkeypatch, tmp_path, conf
         expand(module, **config)
 
 
+def test_fake_can_be_limited_to_some_folders(monkeypatch, tmp_path):
+    """앞 단계만 가짜로 돌리고 뒤 단계는 그 토픽을 받는다. 이때도 차를 움직이는 것은 뜨지 않는다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    line = '<mad_launch area="parking" file="parking.launch.py" auto="true" hardware="false"/>'
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path, ("parking_spot", "parking.launch.py", line)))
+    names = ("parking_spot", "mad_fusion", "control_driver")
+    for value in ("parking", "parking_spot"):
+        included = included_packages(expand(module, fake=value)[1], names)
+        assert {k: v["fake"] for k, v in included.items()} == {"parking_spot": "true", "mad_fusion": "false"}
+    with pytest.raises(ValueError, match="fake:=parkng"):
+        expand(module, fake="parkng")
+
+
 def test_fake_input_skips_hardware(monkeypatch, tmp_path):
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
     module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))

@@ -82,3 +82,14 @@ def test_same_package_name_in_another_folder_is_rejected(root, capsys):
     assert new_package.main(["planning", "path_planner"], root) == 0
     assert new_package.main(["camera", "path_planner"], root) == 1
     assert "src/planning/path_planner" in capsys.readouterr().err
+
+
+def test_folder_that_moves_the_car_defaults_to_hardware(root, capsys):
+    """제어 폴더에 범용 틀로 만들어도 가짜 입력·재생 때 저절로 뜨지 않는 쪽이 기본이다."""
+    assert new_package.main(["brake", "brake_board"], root) == 0
+    manifest = root / "src/brake/brake_board/package.xml"
+    assert "hardware 를 꼭 true" in capsys.readouterr().out
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace('hardware="false"/>', 'hardware="true"/>'), encoding="utf-8")
+    assert new_package.main(["brake", "brake_tool"], root) == 0
+    assert 'hardware="true"/>' in (root / "src/brake/brake_tool/package.xml").read_text(encoding="utf-8")
+    assert "표시했습니다 (hardware" in capsys.readouterr().out

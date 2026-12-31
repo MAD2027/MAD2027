@@ -67,6 +67,7 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 | 내 패키지만 (개발 중) | `./mad run <내패키지>` | 내 런치 + 상태 감시 + TF. `auto` 가 `false` 여도 뜬다. 내 노드만 띄우려면 `ros2 launch <내패키지> <폴더>.launch.py` |
 | 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | `src/gps` 의 런치(`auto="true"`) + 상태 감시 + 센서 장착 위치 TF |
 | 센서 없이 (가짜 입력) | 위 명령 뒤에 `fake:=true` | 센서 팀 노드가 가짜 입력으로 돈다. 차를 움직이는 `control_driver` 는 띄우지 않는다 (`only:=control` 로 직접 고르면 뜬다). |
+| 앞 단계만 가짜로 (폴더 사이 연결 확인) | `./mad run parking,behavior fake:=parking` | `parking` 만 가짜 입력으로 돌고 `behavior` 는 `parking` 이 낸 토픽을 받는다. `fake:=true` 면 둘 다 자기 가짜 입력을 써서 이어지지 않는다 |
 | 센서 몇 개 + 융합 | `./mad run system only:=gps,lidar,fusion` | 고른 팀 런치 + 상태 감시 + TF |
 | 전체 | `./mad run` | `package.xml` 의 `<mad_launch>` 에 `auto="true"` 로 적은 패키지 전체 |
 | 제어만 (1/5 카) | `./mad run system only:=control` | 제어 노드 + 상태 감시 + TF. 바퀴를 띄우고 시험 (`src/control/README.md`) |

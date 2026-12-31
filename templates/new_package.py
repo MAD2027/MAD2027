@@ -109,9 +109,16 @@ def topic_users(root: Path, topic: str) -> list[str]:
     return sorted({f.parent.parent.name for f in files if f'output_topic: "{topic}"' in f.read_text(encoding="utf-8")})
 
 
+def moves_the_car(root: Path, area: str) -> bool:
+    """이 폴더에 차를 움직이는 패키지가 이미 있는지."""
+    return any(re.search(r'<mad_launch [^>]*hardware="true"', p.read_text(encoding="utf-8")) for p in root.glob(f"src/{area}/*/package.xml"))
+
+
 def create(root: Path, area: str, package: str, preset: str | None = None) -> Path:
     dest = root / "src" / area / package
     table = values(area, package, preset or (area if area in presets() else GENERIC))
+    if moves_the_car(root, area):  # 빠뜨리면 가짜 입력·재생 때 차가 움직일 수 있으니 안전한 쪽을 기본으로 한다
+        table["HARDWARE"] = "true"
     for src in sorted(TEMPLATE.rglob("*.tmpl")):
         out = dest / render(str(src.relative_to(TEMPLATE)), table).removesuffix(".tmpl")
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +171,11 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     if users:
         print(f"⚠️  {topic} 은 {', '.join(users)} 가 이미 발행합니다. 그대로 실행하면 두 노드가 같은 토픽을 발행합니다.")
         print(f"   {rel}/config/{area}.yaml 의 output_topic 과 노드의 메시지 타입을 이 패키지에 맞게 바꾸세요 (docs/INTERFACES.md).\n")
+    hardware = 'hardware="true"' in (root / rel / "package.xml").read_text(encoding="utf-8").split("<mad_launch ")[-1]
+    if hardware:
+        print("🚗 차를 움직이는 패키지로 표시했습니다 (hardware=\"true\"): 가짜 입력·재생 때 저절로 뜨지 않습니다. 아니면 package.xml 에서 false 로 바꾸세요.\n")
+    else:
+        print("🚗 차를 움직이지 않는 패키지로 표시했습니다. 바퀴·조향·브레이크를 움직이면 package.xml 의 hardware 를 꼭 true 로 바꾸세요.\n")
     print(f"  ./mad test {package}")
     print(f"  ./mad run {package} fake:=true   # 센서 없이 가짜 입력으로")
     print("  source /ws/install/setup.bash        # 새 패키지를 처음 빌드한 터미널에서 한 번 (ros2 명령을 쓸 때)")
@@ -172,7 +184,6 @@ def main(argv: list[str] | None = None, root: Path = REPO) -> int:
     print(f"  {rel}/{package}/logic.py          계산 (ROS 없이 테스트)")
     print(f"  {rel}/{package}/{package}_node.py   process() 의 TODO. 완성하면 PROCESS_DONE = True")
     print(f"  {rel}/package.xml          description 을 한 줄 설명으로. 전체 실행(./mad run)에 넣을 준비가 되면 <mad_launch> 의 auto 를 true 로")
-    print("                             바퀴·조향·브레이크를 실제로 움직이는 패키지면 hardware 도 true 로 (가짜 입력·재생 때 저절로 뜨지 않게)")
     print(f"  {rel}/config/{area}.yaml          입력·출력 토픽 이름")
     print("  다른 폴더와 주고받는 토픽은 ./mad topic add 로 등록, 노드를 더 만들면 setup.py 에도 한 줄 (README 3장)")
     return 0
