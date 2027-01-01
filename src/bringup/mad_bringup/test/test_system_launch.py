@@ -301,15 +301,6 @@ def test_wrong_declaration_is_never_launched_but_does_not_block_others(monkeypat
             expand(module, only=name)
 
 
-@pytest.mark.parametrize("config, message", [({"fake": "ture"}, "fake:=ture"), ({"use_sim_time": "ture"}, "use_sim_time:=ture"), ({"fak": "true"}, "모르는 인자: fak")])
-def test_mistyped_argument_never_starts_the_real_car(monkeypatch, tmp_path, config, message):
-    """오타를 말없이 넘기면 실제 모드로 떠서 control_driver 까지 켜진다."""
-    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
-    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
-    with pytest.raises(ValueError, match=message):
-        expand(module, **config)
-
-
 def test_fake_can_be_limited_to_some_folders(monkeypatch, tmp_path):
     """앞 단계만 가짜로 돌리고 뒤 단계는 그 토픽을 받는다. 이때도 차를 움직이는 것은 뜨지 않는다."""
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
@@ -329,6 +320,24 @@ def test_fake_input_skips_hardware(monkeypatch, tmp_path):
     included = included_packages(expand(module, fake="true")[1])
     assert included["mad_fusion"]["fake"] == "true"
     assert "control_driver" not in included  # 가짜 입력으로 바퀴가 돌지 않게
+
+
+@pytest.mark.parametrize(
+    "config, message",
+    [
+        ({"fake": "ture"}, "fake:=ture"),
+        ({"use_sim_time": "on"}, "use_sim_time:=on"),
+        ({"use_sim_time": "ture"}, "use_sim_time:=ture"),
+        ({"viewer": "ture"}, "viewer:=ture"),
+        ({"fak": "true"}, "모르는 인자: fak"),
+    ],
+)
+def test_mistyped_argument_stops_the_launch(monkeypatch, tmp_path, config, message):
+    """오타를 말없이 넘기면 실제 모드로 떠서 control_driver 까지 켜진다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
+    with pytest.raises(ValueError, match=message):
+        expand(module, **config)
 
 
 def test_unknown_only_name_says_what_to_do(monkeypatch, tmp_path):
