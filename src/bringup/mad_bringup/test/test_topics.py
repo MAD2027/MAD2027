@@ -141,7 +141,7 @@ def test_adding_a_topic_only_adds_lines_to_the_doc(repo):
     assert "aaa" in "".join(after) and [line for line in before if line not in after] == []
 
 
-# ── 2027-01-01 페르소나 검증에서 나온 실수 ──
+# ── 실제로 나왔던 실수 ──
 def test_missing_message_type_is_caught(tmp_path, monkeypatch):
     (tmp_path / "ros/share/geometry_msgs/msg").mkdir(parents=True)
     (tmp_path / "ros/share/geometry_msgs/msg/PoseStamped.msg").touch()
