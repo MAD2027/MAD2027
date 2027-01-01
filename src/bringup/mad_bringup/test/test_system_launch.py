@@ -46,6 +46,7 @@ def expand(module, **configs):
 
     entities = module.generate_launch_description().entities
     context = LaunchContext()
+    context.launch_configurations.update(configs)
     for arg in (e for e in entities if isinstance(e, DeclareLaunchArgument)):
         value = configs.get(arg.name, "".join(s.perform(context) for s in arg.default_value))
         context.launch_configurations[arg.name] = value
@@ -252,6 +253,23 @@ def test_fake_input_skips_hardware(monkeypatch, tmp_path):
     included = included_packages(expand(module, fake="true")[1])
     assert included["mad_fusion"]["fake"] == "true"
     assert "control_driver" not in included  # 가짜 입력으로 바퀴가 돌지 않게
+
+
+@pytest.mark.parametrize(
+    "config, message",
+    [
+        ({"fake": "ture"}, "fake:=ture"),
+        ({"use_sim_time": "on"}, "use_sim_time:=on"),
+        ({"viewer": "ture"}, "viewer:=ture"),
+        ({"fak": "true"}, "모르는 인자: fak"),
+    ],
+)
+def test_mistyped_argument_stops_the_launch(monkeypatch, tmp_path, config, message):
+    """오타를 말없이 넘기면 실제 모드로 떠서 control_driver 까지 켜진다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    module = load_launch(monkeypatch, share)
+    with pytest.raises(ValueError, match=message):
+        expand(module, **config)
 
 
 def test_unknown_only_name_says_what_to_do(monkeypatch, tmp_path):
