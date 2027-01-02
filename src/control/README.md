@@ -47,7 +47,7 @@ ros2 topic pub -r 10 /control/cmd ackermann_msgs/msg/AckermannDriveStamped "{dri
 상태 확인: `ros2 topic echo /system/status` (team: control).
 
 통합 런치에도 들어 있다: `./mad run` (전체), `./mad run system only:=control` (제어만).
-rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 않는다 (`only:=control` 로 직접 고르면 띄운다). 제어 설정이 없는 차량(`vehicle:=xe26`)이면 제어만 건너뛴다.
+rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 않는다 (`only:=control_driver` 처럼 패키지 이름으로 직접 고르면 띄운다). 제어 설정이 없는 차량(`vehicle:=xe26`)이면 제어만 건너뛴다.
 
 ### 안전 장치
 
@@ -77,5 +77,5 @@ rosbag 재생(`use_sim_time:=true`) 때는 통합 런치가 제어를 띄우지 
 ### 보정 순서
 
 `config/scale5.yaml` 의 주석 순서대로 조향 중심 → 조향 범위·최대각 → ESC 불감대 → 속도 기울기를 실측한다.
-값을 바꾼 뒤 `./mad build control_driver` 로 다시 설치한다 (설정 파일은 install 폴더로 복사된다).
+값을 바꾼 뒤 `./mad build control_driver` 로 다시 설치한다 (값만 바꿨으면 바로 반영되고, 설정 파일을 추가·삭제했으면 다시 빌드한다).
 스케치를 바꾸면 `protocol.py` 와 `PROTOCOL_VERSION` 을 같이 올린다 (`test/test_protocol.py` 가 맞는지 본다).

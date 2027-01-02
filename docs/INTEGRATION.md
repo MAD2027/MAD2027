@@ -20,7 +20,7 @@ src/lidar  ─▶ 라이다 출력 ─┘
 
 | 정해진 것 | 할 일 |
 |---|---|
-| 표준 메시지로 충분한 출력 (예: `/gps/fix` `sensor_msgs/NavSatFix`) | `docs/INTERFACES.md` 표에 추가, `fusion_inputs.yaml` 에 추가 |
+| 표준 메시지로 충분한 출력 (예: `/gps/fix` `sensor_msgs/NavSatFix`) | `./mad topic add` 로 등록, `fusion_inputs.yaml` 에 추가 |
 | 새 메시지가 필요한 출력 (예: 차선 정보, 장애물 목록) | `docs/INTERFACES.md` 의 절차대로 메시지 정의 → `fusion_inputs.yaml` 에 추가 |
 | 센서 장착 위치 | 실측해서 `src/bringup/mad_bringup/config/static_tf/<차량>.yaml` 에 적기 (`base_link` → `camera_link` 등). `base_link` = 뒷차축 좌우 중앙을 지면에 내린 점 |
 | 외부 드라이버 출력 (nmea, usb_cam, ouster 등 `/system/status` 를 내지 않는 노드) | `src/bringup/mad_bringup/config/watched_topics.yaml` 에 토픽과 기대 주기 추가 → `topic_monitor` 가 대신 보고 |
@@ -64,20 +64,22 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 
 | 하고 싶은 것 | 명령 | 같이 뜨는 것 |
 |---|---|---|
-| 센서 하나만 (개발 중, 내 패키지) | `ros2 launch <내패키지> <내런치>.launch.py` | 내 런치에 있는 노드만 |
-| 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | GPS 팀 런치 + 상태 감시 + 센서 장착 위치 TF |
-| 센서 없이 (가짜 입력) | 위 명령 뒤에 `fake:=true` | 센서 팀 노드가 가짜 입력으로 돈다. 차를 움직이는 `control_driver` 는 띄우지 않는다 (`only:=control` 로 직접 고르면 뜬다). |
+| 내 패키지만 (개발 중) | `./mad run <내패키지>` | 내 런치 + 상태 감시 + TF. `auto` 가 `false` 여도 뜬다. 내 노드만 띄우려면 `ros2 launch <내패키지> <폴더>.launch.py` |
+| 센서 하나만 (통합 환경과 같게) | `./mad run system only:=gps` | `src/gps` 의 런치(`auto="true"`) + 상태 감시 + 센서 장착 위치 TF |
+| 센서 없이 (가짜 입력) | 위 명령 뒤에 `fake:=true` | 센서 팀 노드가 가짜 입력으로 돈다. 차를 움직이는 `control_driver` 는 띄우지 않는다 (`only:=control_driver` 처럼 패키지 이름으로 직접 고르면 뜬다). |
+| 앞 단계만 가짜로 (폴더 사이 연결 확인) | `./mad run parking,behavior fake:=parking` | `parking` 만 가짜 입력으로 돌고 `behavior` 는 `parking` 이 낸 토픽을 받는다. `fake:=true` 면 둘 다 자기 가짜 입력을 써서 이어지지 않는다 |
 | 센서 몇 개 + 융합 | `./mad run system only:=gps,lidar,fusion` | 고른 팀 런치 + 상태 감시 + TF |
-| 전체 | `./mad run` | `TEAM_LAUNCHES` 전체 |
+| 전체 | `./mad run` | `package.xml` 의 `<mad_launch>` 에 `auto="true"` 로 적은 패키지 전체 |
 | 제어만 (1/5 카) | `./mad run system only:=control` | 제어 노드 + 상태 감시 + TF. 바퀴를 띄우고 시험 (`src/control/README.md`) |
 | 금색차 | 위 명령 뒤에 `vehicle:=xe26` | 금색차 장착 위치 (`static_tf/xe26.yaml`). 기본은 1/5 스케일카 `scale5` |
 | 시뮬레이터 입력 | 위 명령 뒤에 `source:=sim` (차량 거동도 시뮬레이터) / `source:=hil` (액추에이터는 실물) | `mad_sim` 이 실차 드라이버와 같은 토픽으로 발행. 팀 런치는 `source` 가 `real` 이 아니면 자기 드라이버를 띄우지 않는다 |
 | 뷰어로 보기 | 위 명령 뒤에 `viewer:=true` | 차량 모델(`vehicle/<차량>.yaml` 의 차체 상자) + 뷰어 연결(`foxglove_bridge`, 포트 8765) |
 
-- `only:=` 에는 팀 이름(camera, gps, lidar, control, fusion)이나 `TEAM_LAUNCHES` 의 패키지 이름을 씁니다. 오타는 바로 오류로 알려 줍니다. 아직 `TEAM_LAUNCHES` 에 등록하지 않은 팀은 띄우지 않고 경고합니다.
+- `only:=` 에는 `src/` 아래 폴더 이름이나 패키지 이름을 씁니다. 그 폴더에 패키지가 있어야 하므로 `gps` 처럼 아직 비어 있는 폴더는 `모르는 이름` 이라고 나옵니다. `./mad run gps` 는 `./mad run system only:=gps` 와 같습니다. 폴더 이름은 `auto="true"` 인 패키지만, 패키지 이름은 `auto` 와 상관없이 띄웁니다.
+- 빌드하지 않았거나 등록하지 않은 이름을 적으면 아무것도 띄우지 않고 쓸 수 있는 이름을 알려 줍니다.
 - 팀 런치는 `use_sim_time`, `vehicle`, `source`, `fake` 인자를 받습니다 (`./mad new` 로 만든 런치에 들어 있습니다). 센서 팀 런치는 `source:=real` 일 때만 드라이버(nmea, ouster, usb_cam 등)를 띄우고, 처리 노드는 언제나 띄웁니다. 그래야 실차·시뮬레이션·HIL 에서 같은 노드 코드가 돕니다 (41번 계획서 1장 핵심 원칙).
 - `vehicle:=` 은 팀 런치에도 넘어갑니다. 제어는 `control_driver/config/<차량>.yaml` 을 고르고, 그 차량의 설정이 없으면(지금은 `xe26`) 제어만 빠지고 나머지는 뜹니다.
-- **rosbag 재생(`use_sim_time:=true`) 때는 `control_driver` 를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. 꼭 필요하면 `only:=control,...` 로 이름을 직접 적습니다.
+- **rosbag 재생(`use_sim_time:=true`) 때는 `control_driver` 를 띄우지 않습니다.** 녹화 데이터를 보다가 실제 차가 움직이지 않게 하기 위해서입니다. `package.xml` 의 `<mad_launch>` 에 `hardware="true"` 로 적은 패키지는 폴더와 상관없이 모두 그렇습니다 (`source:=sim`, `fake:=true` 도 같음). **차를 실제로 움직이는 패키지를 새로 만들면 반드시 `true` 로 적습니다.** 꼭 필요하면 `only:=control_driver,...` 처럼 패키지 이름을 직접 적습니다. 폴더 이름(`only:=control`)만으로는 이때 뜨지 않습니다.
 - 상태 감시(`system_monitor`)는 항상 같이 뜹니다. 다른 터미널에서 `ros2 topic echo /system/status` 로 각 노드 상태를 봅니다. 하트비트가 2초(`timeout_sec`) 넘게 끊긴 노드는 `system_monitor` 의 상태가 ERROR 가 되고 문구에 `하트비트 끊김: [팀] 노드이름` 이 실립니다. 그 노드가 돌아오거나 감시 노드를 다시 띄울 때까지 계속 나오며, 일부러 끈 노드도 마찬가지입니다. 상태를 한 번도 내지 않은 노드(뜨다가 죽은 경우 포함)와 `system_monitor` 자신이 죽은 것은 나오지 않습니다.
 - 런치 없이 드라이버 하나만 직접 띄워도 됩니다 (예: 위 "GPS 드라이버 띄우기"). 그때는 TF·상태 감시가 없습니다.
 
@@ -122,7 +124,7 @@ ros2 run nmea_navsat_driver nmea_topic_driver --ros-args \
 
 녹화 규칙 (41번 계획서 8.3절):
 - 이름은 `장소_코스_속도_파라미터버전` 으로 적는다. 날짜·시각은 자동으로 앞에 붙는다.
-- 녹화 토픽은 `src/bringup/mad_bringup/config/record_topics.yaml`(공통 토픽 + 드라이버 출력) + `fusion_inputs.yaml` 의 입력이다. 더 넣으려면 `EXTRA_TOPICS="/my/topic" ./mad record 이름`.
+- 녹화 토픽은 `src/<폴더>/topics.yaml` 에 등록된 토픽 + `fusion_inputs.yaml` 의 입력이다 (`./mad topic` 으로 확인). 더 넣으려면 `EXTRA_TOPICS="/my/topic" ./mad record 이름`.
 - 원하는 토픽만 녹화하려면 `./mad record 이름 --only /ego_state /gps/fix`. 적은 토픽만 녹화하며 위 목록과 `EXTRA_TOPICS` 는 들어가지 않는다 (`--raw` 와 함께 쓸 수 없다).
 - 상시 녹화에는 압축 영상(`/camera/image_raw/compressed`)과 라이다 원시 패킷(`/ouster/lidar_packets`)만 넣는다. 학습용 원본 영상·점군은 필요한 구간만 `./mad record 이름 --raw` 로 따로 녹화한다.
 - Orin 에서는 녹화 파일을 eMMC 가 아니라 NVMe 에 둔다: `export MAD_BAG_DIR=<NVMe 폴더>` (~/.bashrc 에 넣어 두면 편하다).
@@ -150,7 +152,7 @@ ros2 bag play bags/<날짜_시각>_school_loop_20kmh_v3 --clock --loop \
 
 ## 4단계. 통합
 
-1. 각 팀은 자기 패키지에 `launch/<팀>.launch.py` 를 두고, `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 한 줄 추가하는 PR 을 올립니다.
+1. 내 패키지의 `package.xml` 에서 `<mad_launch>` 의 `auto` 를 `true` 로 바꾸는 PR 을 올립니다 (`./mad new` 가 줄을 넣어 둔다. C++ 패키지는 `<export>` 안에 직접 적는다: `<mad_launch area="폴더" file="폴더.launch.py" auto="true" hardware="false"/>`). 공용 파일은 고치지 않습니다.
 2. 센서 장착 위치(실측)를 `static_tf/<차량>.yaml` 에 적습니다.
 3. Orin 에서 main 을 받아 `./mad build` → `./mad run` 으로 아래를 확인합니다.
 4. 확인한 버전에 태그를 답니다: `git tag v0.x.0 && git push origin v0.x.0`. 시연·대회에는 태그 버전을 씁니다.

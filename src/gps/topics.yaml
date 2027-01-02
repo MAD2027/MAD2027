@@ -1,0 +1,10 @@
+# src/gps 가 내는 토픽과 GPS·IMU 드라이버 토픽. 항목의 뜻은 docs/INTERFACES.md. 고친 뒤 ./mad topic sync
+title: GPS·IMU
+topics:
+  - {topic: /gps/fix, type: sensor_msgs/msg/NavSatFix, pub: nmea_navsat_driver, sub: [gps], rate: 약 5Hz, note: "SMC-2000, `/dev/gps`"}
+  - {topic: /gps/vel, type: geometry_msgs/msg/TwistStamped, pub: nmea_navsat_driver, sub: [gps], rate: 약 5Hz}
+  - {topic: /gps/nmea_sentence, type: nmea_msgs/msg/Sentence, pub: nmea_reader, sub: [gps, nmea_navsat_driver], rate: 문장마다, note: "GGA 원문. RTK Fixed(4)·Float(5) 구별용 (`/gps/fix` status 로는 못 함)"}
+  - {topic: /imu/data, type: sensor_msgs/msg/Imu, pub: imu_driver, sub: [gps], rate: 100Hz 안팎, note: "iAHRS, 드라이버는 GPS 팀 작성"}
+  - {topic: /ego_state, type: mad_interfaces/msg/EgoState, sub: [fusion, control, 앱], rate: 20Hz}
+  - {topic: /gps/quality, type: mad_interfaces/msg/GpsQuality, sub: [fusion, 앱], rate: GPS 출력 주기, note: 융합의 경로 가중치}
+  - {topic: /gps/route, type: mad_interfaces/msg/ReferencePath, sub: [fusion, 앱], rate: 경로를 읽을 때·바뀔 때, note: "transient_local. 매핑 경로, 곡률·구간 속도 제한 포함"}

@@ -53,7 +53,7 @@ class @CLASS@(Node):
 @SKIP_INPUT@        out = @OUT_TYPE@()
         out.header.stamp = msg.header.stamp  # 발행 시각이 아니라 입력의 측정 시각을 물려준다 (docs/DATA_RULES.md)
         out.header.frame_id = self.frame_id
-@PV_FILL@        # TODO: msg 로 계산한 값을 out 의 필드에 넣는다. 필드 확인: ros2 interface show mad_interfaces/msg/@OUT_TYPE@
+@PV_FILL@        # TODO: msg 로 계산한 값을 out 의 필드에 넣는다. 필드 확인: ros2 interface show @OUT_PKG@/msg/@OUT_TYPE@
         return out
 
     def make_fake_input(self) -> @IN_TYPE@:

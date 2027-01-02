@@ -24,6 +24,9 @@ def load_launch(monkeypatch, share: Path, installed: dict[str, str] | None = Non
         raise PackageNotFoundError(package)  # 팀 패키지는 미설치로 처리
 
     monkeypatch.setattr(module, "get_package_share_directory", fake_share)
+    # 설치된 것으로 치는 패키지만 찾는다 (<접두 폴더>/share/<패키지>)
+    prefixes = {name: str(Path(path).parents[1]) for name, path in (installed or {}).items()}
+    monkeypatch.setattr(module, "get_packages_with_prefixes", lambda: prefixes)
     return module
 
 
@@ -37,6 +40,39 @@ def make_share(tmp_path: Path, static_tf: dict[str, str], watched: str = "topics
     for spec in (PKG / "config" / "vehicle").glob("*.yaml"):
         (tmp_path / "config" / "vehicle" / spec.name).write_text(spec.read_text(encoding="utf-8"), encoding="utf-8")
     return tmp_path
+
+
+def install(tmp_path: Path, *packages: tuple[str, str, str]) -> dict[str, str]:
+    """(패키지, 런치 파일, <mad_launch> 줄) → 설치된 것처럼 만든 {패키지: share 폴더}. 줄이 빈 값이면 등록하지 않은 패키지."""
+    installed = {}
+    for package, launch_file, line in packages:
+        share = tmp_path / "install" / "share" / package
+        (share / "launch").mkdir(parents=True)
+        (share / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
+        (share / "package.xml").write_text(f"<package><name>{package}</name><export>{line}</export></package>", encoding="utf-8")
+        installed[package] = str(share)
+    return installed
+
+
+# 저장소의 실제 선언을 쓴다 (손으로 옮겨 적으면 선언이 바뀌어도 시험이 모른다)
+def shipped(folder: str) -> str:
+    text = (PKG.parents[1] / folder / "package.xml").read_text(encoding="utf-8")
+    return next(line.strip() for line in text.splitlines() if line.strip().startswith("<mad_launch "))
+
+
+def fusion_and_control(tmp_path: Path, *more: tuple[str, str, str]) -> dict[str, str]:
+    return install(
+        tmp_path,
+        ("mad_fusion", "fusion.launch.py", shipped("fusion/mad_fusion")),
+        ("control_driver", "control.launch.py", shipped("control/control_driver")),
+        *more,
+    )
+
+
+def log_texts(actions) -> list[str]:
+    from launch.actions import LogInfo
+
+    return ["".join(s.text for s in a.msg) for a in actions if isinstance(a, LogInfo)]
 
 
 def expand(module, **configs):
@@ -72,8 +108,8 @@ def test_system_launch_with_static_tf(monkeypatch, tmp_path):
     ]
     nodes = [a for a in actions if isinstance(a, Node)]
     assert [n.node_executable for n in nodes] == ["system_monitor", "static_transform_publisher"]
-    # 요약 로그 1개 + TEAM_LAUNCHES 의 미설치 패키지는 오류 없이 건너뜀 로그
-    assert sum(isinstance(a, LogInfo) for a in actions) == 1 + len(module.TEAM_LAUNCHES)
+    # 팀 패키지가 하나도 없어도 오류 없이 뜬다 (요약 로그 1개)
+    assert sum(isinstance(a, LogInfo) for a in actions) == 1
 
 
 def test_vehicle_selects_static_tf_file(monkeypatch, tmp_path):
@@ -107,14 +143,12 @@ def test_topic_monitor_only_when_topics_listed(monkeypatch, tmp_path):
 
 
 def test_only_filters_team_launches(monkeypatch, tmp_path):
-    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
     assert module.parse_only(" gps, lidar ,") == {"gps", "lidar"}
-    assert module.select_launches(set()) == module.TEAM_LAUNCHES
-    assert [p for _, p, _ in module.select_launches({"fusion"})] == ["mad_fusion"]
-    assert [p for _, p, _ in module.select_launches({"mad_fusion"})] == ["mad_fusion"]
-    assert module.select_launches({"gps"}) == [i for i in module.TEAM_LAUNCHES if i[0] == "gps"]  # 없으면 빈 목록
-    with pytest.raises(ValueError):
-        module.select_launches({"gsp"})  # 오타는 바로 알린다
+    assert set(included_packages(expand(module)[1])) == {"mad_fusion", "control_driver"}
+    assert set(included_packages(expand(module, only="fusion")[1])) == {"mad_fusion"}
+    assert set(included_packages(expand(module, only="mad_fusion")[1])) == {"mad_fusion"}
 
 
 @pytest.mark.parametrize("vehicle", sorted(p.stem for p in (PKG / "config" / "static_tf").glob("*.yaml")))
@@ -156,29 +190,57 @@ def included_packages(actions, packages=("mad_fusion", "control_driver", "mad_si
     return result
 
 
-def test_control_is_integrated(monkeypatch, tmp_path):
-    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
-    assert ("control", "control_driver", "control.launch.py") in module.TEAM_LAUNCHES
-    assert [p for _, p, _ in module.select_launches({"control"})] == ["control_driver"]
+def test_new_folder_joins_without_editing_shared_files(monkeypatch, tmp_path):
+    """./mad new 로 만든 새 폴더의 패키지. auto 를 true 로 바꾸기만 하면 전체 실행에 들어간다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    line = '<mad_launch area="planning" file="planning.launch.py" auto="{}" hardware="false"/>'
+    installed = fusion_and_control(
+        tmp_path,
+        ("path_ready", "planning.launch.py", line.format("true")),
+        ("path_draft", "planning.launch.py", line.format("false")),
+        ("path_plain", "planning.launch.py", ""),
+    )
+    module = load_launch(monkeypatch, share, installed)
+    names = ("mad_fusion", "control_driver", "path_ready", "path_draft", "path_plain")
+    actions = expand(module)[1]
+    assert set(included_packages(actions, names)) == {"mad_fusion", "control_driver", "path_ready"}
+    assert any("path_draft 건너뜀" in text and "only:=path_draft" in text for text in log_texts(actions))
+    assert set(included_packages(expand(module, only="planning")[1], names)) == {"path_ready"}
+    assert set(included_packages(expand(module, only="path_draft")[1], names)) == {"path_draft"}
 
 
-def test_hardware_teams_skipped_in_sim_time(monkeypatch, tmp_path):
-    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
-    sim = [p for _, p, _ in module.select_launches(set(), sim_time=True)]
-    assert "control_driver" not in sim and "mad_fusion" in sim
-    # 이름으로 고르면 rosbag 재생 중에도 띄운다
-    assert [p for _, p, _ in module.select_launches({"control"}, sim_time=True)] == ["control_driver"]
+def test_hardware_skipped_in_sim_time(monkeypatch, tmp_path):
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
+    actions = expand(module, use_sim_time="true")[1]
+    assert set(included_packages(actions)) == {"mad_fusion"}
+    assert any("control_driver 건너뜀" in text for text in log_texts(actions))
+    # 패키지 이름으로 고르면 rosbag 재생 중에도 띄운다. 폴더 이름만으로는 띄우지 않고 방법을 알린다
+    assert set(included_packages(expand(module, use_sim_time="true", only="control_driver")[1])) == {"control_driver"}
+    actions = expand(module, use_sim_time="true", only="control")[1]
+    assert not included_packages(actions)
+    assert any("only:=control_driver" in text for text in log_texts(actions))
+    assert set(included_packages(expand(module, only="control")[1])) == {"control_driver"}
+
+
+def test_hardware_guard_does_not_depend_on_folder_name(monkeypatch, tmp_path):
+    """control 이 아닌 폴더에서 차를 움직이는 패키지도 재생·sim·fake 때 저절로 뜨지 않는다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    installed = install(
+        tmp_path,
+        ("brake_board", "brake.launch.py", '<mad_launch area="brake" file="brake.launch.py" auto="true" hardware="true"/>'),
+        ("mad_sim", "sim.launch.py", ""),
+    )
+    module = load_launch(monkeypatch, share, installed)
+    names = ("brake_board", "mad_sim")
+    assert "brake_board" in included_packages(expand(module)[1], names)
+    for config in ({"use_sim_time": "true"}, {"source": "sim"}, {"fake": "true"}):
+        assert "brake_board" not in included_packages(expand(module, **config)[1], names), config
 
 
 def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n", "xe26": "static_transforms: []\n"})
-    installed = {}
-    for _, package, launch_file in [("fusion", "mad_fusion", "fusion.launch.py"), ("control", "control_driver", "control.launch.py")]:
-        pkg_share = tmp_path / package
-        (pkg_share / "launch").mkdir(parents=True)
-        (pkg_share / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
-        installed[package] = str(pkg_share)
-    module = load_launch(monkeypatch, share, installed)
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
 
     included = included_packages(expand(module, vehicle="xe26")[1])
     assert included["control_driver"] == {"use_sim_time": "false", "vehicle": "xe26", "source": "real", "fake": "false"}
@@ -186,7 +248,7 @@ def test_team_launches_get_vehicle_and_sim_time(monkeypatch, tmp_path):
 
     included = included_packages(expand(module, use_sim_time="true")[1])
     assert "control_driver" not in included and "mad_fusion" in included
-    assert "control_driver" in included_packages(expand(module, use_sim_time="true", only="control,fusion")[1])
+    assert "control_driver" in included_packages(expand(module, use_sim_time="true", only="control_driver,fusion")[1])
 
 
 def test_viewer_adds_model_and_bridge(monkeypatch, tmp_path):
@@ -202,13 +264,7 @@ def test_viewer_adds_model_and_bridge(monkeypatch, tmp_path):
 
 def test_source_sim_and_hil(monkeypatch, tmp_path):
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
-    installed = {}
-    for package, launch_file in [("mad_fusion", "fusion.launch.py"), ("control_driver", "control.launch.py"), ("mad_sim", "sim.launch.py")]:
-        pkg_share = tmp_path / package
-        (pkg_share / "launch").mkdir(parents=True)
-        (pkg_share / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
-        installed[package] = str(pkg_share)
-    module = load_launch(monkeypatch, share, installed)
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path, ("mad_sim", "sim.launch.py", "")))
 
     real = included_packages(expand(module)[1])
     assert "mad_sim" not in real and real["mad_fusion"]["source"] == "real"
@@ -232,24 +288,35 @@ def test_source_sim_needs_mad_sim(monkeypatch, tmp_path):
         expand(module, source="sim")
 
 
-def test_unregistered_team_is_reported(monkeypatch, tmp_path):
-    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
-    monkeypatch.setattr(module, "TEAM_LAUNCHES", [("fusion", "mad_fusion", "fusion.launch.py")])
-    assert module.unregistered({"camera", "fusion"}) == {"camera"}
-    from launch.actions import LogInfo
+def test_wrong_declaration_is_never_launched_but_does_not_block_others(monkeypatch, tmp_path):
+    """hardware 를 빠뜨리면 차를 움직이는지 알 수 없다. 짐작해서 띄우지 않고 알리되, 다른 팀의 실행은 막지 않는다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    line = '<mad_launch area="brake" file="brake.launch.py" auto="true"/>'
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path, ("brake_board", "brake.launch.py", line)))
+    actions = expand(module)[1]
+    assert set(included_packages(actions, ("brake_board", "mad_fusion", "control_driver"))) == {"mad_fusion", "control_driver"}
+    assert any("띄우지 않음" in text and "brake_board/package.xml" in text and "hardware" in text for text in log_texts(actions))
+    for name in ("brake_board", "brake"):
+        with pytest.raises(ValueError, match="brake_board/package.xml.*hardware"):
+            expand(module, only=name)
 
-    logs = ["".join(s.text for s in a.msg) for a in expand(module, only="camera")[1] if isinstance(a, LogInfo)]
-    assert any("camera 팀 런치가 TEAM_LAUNCHES 에 없어" in text for text in logs)
+
+def test_fake_can_be_limited_to_some_folders(monkeypatch, tmp_path):
+    """앞 단계만 가짜로 돌리고 뒤 단계는 그 토픽을 받는다. 이때도 차를 움직이는 것은 뜨지 않는다."""
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    line = '<mad_launch area="parking" file="parking.launch.py" auto="true" hardware="false"/>'
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path, ("parking_spot", "parking.launch.py", line)))
+    names = ("parking_spot", "mad_fusion", "control_driver")
+    for value in ("parking", "parking_spot"):
+        included = included_packages(expand(module, fake=value)[1], names)
+        assert {k: v["fake"] for k, v in included.items()} == {"parking_spot": "true", "mad_fusion": "false"}
+    with pytest.raises(ValueError, match="fake:=parkng"):
+        expand(module, fake="parkng")
 
 
 def test_fake_input_skips_hardware(monkeypatch, tmp_path):
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
-    installed = {}
-    for package, launch_file in [("mad_fusion", "fusion.launch.py"), ("control_driver", "control.launch.py")]:
-        (tmp_path / package / "launch").mkdir(parents=True)
-        (tmp_path / package / "launch" / launch_file).write_text(EMPTY_LAUNCH, encoding="utf-8")
-        installed[package] = str(tmp_path / package)
-    module = load_launch(monkeypatch, share, installed)
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
     included = included_packages(expand(module, fake="true")[1])
     assert included["mad_fusion"]["fake"] == "true"
     assert "control_driver" not in included  # 가짜 입력으로 바퀴가 돌지 않게
@@ -260,6 +327,7 @@ def test_fake_input_skips_hardware(monkeypatch, tmp_path):
     [
         ({"fake": "ture"}, "fake:=ture"),
         ({"use_sim_time": "on"}, "use_sim_time:=on"),
+        ({"use_sim_time": "ture"}, "use_sim_time:=ture"),
         ({"viewer": "ture"}, "viewer:=ture"),
         ({"fak": "true"}, "모르는 인자: fak"),
     ],
@@ -267,27 +335,15 @@ def test_fake_input_skips_hardware(monkeypatch, tmp_path):
 def test_mistyped_argument_stops_the_launch(monkeypatch, tmp_path, config, message):
     """오타를 말없이 넘기면 실제 모드로 떠서 control_driver 까지 켜진다."""
     share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
-    module = load_launch(monkeypatch, share)
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
     with pytest.raises(ValueError, match=message):
         expand(module, **config)
 
 
 def test_unknown_only_name_says_what_to_do(monkeypatch, tmp_path):
-    module = load_launch(monkeypatch, make_share(tmp_path, {}))
+    share = make_share(tmp_path / "bringup", {"scale5": "static_transforms: []\n"})
+    module = load_launch(monkeypatch, share, fusion_and_control(tmp_path))
     with pytest.raises(ValueError) as error:
-        module.select_launches({"gsp"})
-    text = str(error.value)
-    assert "gsp" in text
-    for team, package, _ in module.TEAM_LAUNCHES:  # 쓸 수 있는 이름
-        assert team in text and package in text
-    assert "src/bringup/mad_bringup/launch/system.launch.py" in text  # 새 패키지를 등록할 파일
-
-
-def test_unregistered_team_warning_names_the_file(monkeypatch, tmp_path):
-    module = load_launch(monkeypatch, make_share(tmp_path, {"scale5": "static_transforms: []\n"}))
-    monkeypatch.setattr(module, "TEAM_LAUNCHES", [t for t in module.TEAM_LAUNCHES if t[0] != "lidar"])
-    from launch.actions import LogInfo
-
-    _, actions = expand(module, only="lidar")
-    logs = ["".join(s.text for s in a.msg) for a in actions if isinstance(a, LogInfo)]
-    assert any("src/bringup/mad_bringup/launch/system.launch.py" in text for text in logs)
+        expand(module, only="gsp")
+    for text in ("gsp", "fusion", "mad_fusion", "control", "control_driver", "package.xml"):
+        assert text in str(error.value)

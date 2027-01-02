@@ -4,7 +4,7 @@
 #   qos: sensor_data (BEST_EFFORT, 센서 드라이버 대부분) / reliable
 #   min_hz 보다 느리면 WARN, timeout_sec 넘게 끊기면 ERROR, 한 번도 안 오면 WARN
 topics: []
-# 예시 (각 팀 드라이버 런치가 TEAM_LAUNCHES 에 들어가면 주석을 풀고 토픽 이름을 맞춘다).
+# 예시 (드라이버를 띄우는 패키지가 통합 런치에 등록되면 주석을 풀고 토픽 이름을 맞춘다).
 # 기대 주기는 2026 백서 값: GPS 약 5Hz, 카메라 30fps, 라이다 1024x20 = 20Hz
 #  - {name: gps_fix, team: gps, topic: /gps/fix, type: sensor_msgs/msg/NavSatFix, min_hz: 3.0, qos: reliable}
 #  - {name: imu, team: gps, topic: /imu/data, type: sensor_msgs/msg/Imu, min_hz: 50.0}

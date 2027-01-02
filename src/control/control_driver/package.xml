@@ -22,5 +22,7 @@
 
   <export>
     <build_type>ament_python</build_type>
+    <!-- hardware="true": 차를 실제로 움직인다. 재생·시뮬레이션·가짜 입력 때 저절로 뜨지 않게 하는 안전 장치이므로 바꾸지 않는다 -->
+    <mad_launch area="control" file="control.launch.py" auto="true" hardware="true"/>
   </export>
 </package>

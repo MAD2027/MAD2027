@@ -40,7 +40,7 @@ if msg.header.frame_id != self.frame_id:
 
 `package.xml` 에는 `tf2_ros`, `tf2_sensor_msgs` 를 `<exec_depend>` 로 추가한다 (`sensor_msgs_py`, `python3-numpy` 는 `./mad new` 가 넣어 둔다. 직접 만든 패키지면 함께 추가).
 변환은 통합 런치의 static TF(`src/bringup/mad_bringup/config/static_tf/<차량>.yaml`)에서 온다. 팀 런치만 띄우면 TF 가 없어 버려진다.
-새 패키지는 `src/bringup/mad_bringup/launch/system.launch.py` 의 `TEAM_LAUNCHES` 에 등록해야 `./mad run` 으로 함께 뜬다.
+새 패키지는 `package.xml` 의 `<mad_launch>` 에서 `auto` 를 `true` 로 바꿔야 `./mad run` 으로 함께 뜬다.
 코드를 바꾸고 통합 런치를 띄워도 아래 두 가지가 맞지 않으면 결과가 나오지 않는다.
 
 - **장착 위치**: 기본 차량 `scale5` 의 파일은 비어 있다(`static_transforms: []`). 라이다 장착 위치를 실측해 `base_link` → `lidar_link` 를 먼저 채운다.

@@ -1,0 +1,5 @@
+# src/fusion 이 내는 토픽. 항목의 뜻은 docs/INTERFACES.md. 고친 뒤 ./mad topic sync
+title: 융합·판단
+topics:
+  - {topic: /fusion/behavior_state, type: mad_interfaces/msg/BehaviorState, sub: [control, 앱], rate: 상태 바뀔 때 + 주기 발행}
+  - {topic: /planning/reference_path, type: mad_interfaces/msg/ReferencePath, sub: [control, 앱], rate: 20Hz, note: "w·GPS 경로 + (1−w)·차선 경로, 계획 속도 포함"}
